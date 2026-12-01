@@ -34,7 +34,7 @@ export function sheet({title = '', build, onClose, tall = false, label} = {}) {
   const opener = document.activeElement;
   const body = h('div', {class: 'sheet-body'});
   const titleId = 'sheetTitle' + Math.random().toString(36).slice(2, 7);
-  const closeBtn = h('button', {class: 'roundbtn', type: 'button', 'aria-label': 'Chiudi'}, icon('close', 16, 2.2));
+  const closeBtn = h('button', {class: 'roundbtn', type: 'button'}, 'Fine');
   const box = h('div', {class: 'sheet-box' + (tall ? ' tall' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId},
     h('div', {class: 'grab'}), h('div', {class: 'sheet-head'}, h('b', {id: titleId, text: title || label || ''}), closeBtn), body);
   const el = h('div', {class: 'sheet'}, box);

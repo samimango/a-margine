@@ -1,5 +1,6 @@
 /* Avvio dell'app: tema → configurazione → router/schermate → feature → sincronizzazione → service worker */
 import * as theme from './core/theme.js';
+import * as accent from './core/accent.js';
 import * as api from './core/api.js';
 import * as router from './core/router.js';
 import * as sync from './core/sync.js';
@@ -18,6 +19,7 @@ import impostazioni from './screens/impostazioni.js';
 import collega from './screens/collega.js';
 
 theme.initTheme();
+accent.initAccent();   // accento del libro letto per ultimo (lo script di index.html l'ha già applicato)
 const setup = api.consumeSetupHash();      // «#setup=indirizzo|chiave»: salva e pulisce l'URL
 
 router.initRouter({

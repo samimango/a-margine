@@ -9,6 +9,7 @@ import {cover, GENRES, tintOf} from '../core/covers.js';
 import {names, counts, SECTIONS, testamentLabel, parseRef, matchBooks} from '../core/bible.js';
 import {openRef, openBook} from '../core/nav.js';
 import {segmented} from '../components/seg.js';
+import {largeTitle} from '../components/largetitle.js';
 
 const VIEW_KEY = 'margine.libview';   // 'grid' | 'shelf'
 const FILTERS = [{value: 'all', label: 'Tutti'}, {value: 'at', label: 'Antico T.'}, {value: 'nt', label: 'Nuovo T.'}, {value: 'recent', label: 'Recenti'}];
@@ -139,7 +140,8 @@ export default {
     cont = h('button', {class: 'lib-cont', type: 'button', id: 'libCont'});
     idx = h('nav', {class: 'lib-idx', 'aria-label': 'Indice rapido dei libri'});
     const form = h('form', {class: 'searchbox', id: 'gotoForm', autocomplete: 'off', on: {submit: e => { e.preventDefault(); goTo(input.value); }}}, icon('search', 18, 1.8), input, h('button', {class: 'mini', type: 'submit', text: 'Invio'}));
-    root.append(h('div', {class: 'col'}, h('div', {class: 'lib-top'}, h('h1', {class: 'big'}, 'Libreria'), viewSeg), form, msg, cont, filterBox, shelves), idx);
+    const title = largeTitle('Libreria', {}, [viewSeg]);
+    root.append(title.bar, h('div', {class: 'col'}, title.head, form, msg, cont, filterBox, shelves), idx);
     buildButtons();
     drawSwitch();
     render(true);

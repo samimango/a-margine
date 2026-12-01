@@ -12,9 +12,9 @@ const clampIdx = (v, n) => Math.min(Math.max(Math.trunc(Number(v)) || 0, 0), n -
 
 export function currentTheme() {
   const t = document.documentElement.dataset.theme;
-  return THEMES.includes(t) ? t : (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'paper');
+  return THEMES.includes(t) ? t : (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
 }
-const META = {light: '#f4f0e8', paper: '#f6f1e7', dark: '#000000'};
+const META = {light: '#f2f2f7', paper: '#f6f1e7', dark: '#000000'};
 export function setTheme(t) {
   if (!THEMES.includes(t)) return;
   document.documentElement.dataset.theme = t;
@@ -37,6 +37,6 @@ export function applyAppearance() {
 }
 export function initTheme() {
   const stored = store.get(K.theme);
-  document.documentElement.dataset.theme = THEMES.includes(stored) ? stored : (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'paper');
+  document.documentElement.dataset.theme = THEMES.includes(stored) ? stored : (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
   syncMeta(); applyAppearance();
 }

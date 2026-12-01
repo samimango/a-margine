@@ -114,6 +114,7 @@ class Env:
         pg.on('console', lambda m: errs.append('CONSOLE ' + m.type + ': ' + m.text) if m.type in ('error', 'warning') and not any(x in m.text for x in IGNORE) else None)
         c.route('**/*', make_handler(srv))
         seed = dict(storage or {})
+        for k in ('margine.show.ascolta', 'margine.show.progressi'): seed.setdefault(k, '1')   # Ascolta e Progressi sono spenti di serie: i test che li usano li accendono
         if configured and 'margine.api' not in seed: seed['margine.api'] = json.dumps({'url': GAS_URL, 'key': srv.key})
         if seed:
             pg.add_init_script('if(!sessionStorage.__seeded){sessionStorage.__seeded=1;' + ';'.join(f'localStorage.setItem({json.dumps(k)},{json.dumps(v)})' for k, v in seed.items()) + '}')

@@ -10,6 +10,7 @@ import {on} from '../core/bus.js';
 import {segmented} from '../components/seg.js';
 import {entryRow} from '../components/entry.js';
 import * as ui from '../core/ui.js';
+import {largeTitle} from '../components/largetitle.js';
 
 let el, D = {}, tab = 'notes', group = 'book', query = '';
 const collapsed = new Set();
@@ -94,7 +95,8 @@ export default {
     D.compose = h('button', {class: 'pill-sm', id: 'compose', type: 'button', on: {click: () => openNote(null, 'quaderno')}}, icon('plus', 15, 2.2), 'Nuova');
     const input = noAutofill(h('input', {id: 'nbSearch', type: 'search', placeholder: 'Cerca nelle note', 'aria-label': 'Cerca nelle note', autocomplete: 'off', on: {input: () => { query = input.value; if (tab === 'notes') renderNotes(); }}}), 'ricerca-note');
     D.search = h('label', {class: 'searchbox'}, icon('search', 18, 1.8), input);
-    root.append(h('div', {class: 'col'}, h('div', {class: 'head'}, h('h1', {class: 'big'}, 'Quaderno'), D.compose), D.search, D.nbSeg, D.grpSeg, D.entries));
+    const title = largeTitle('Quaderno', {}, [D.compose]);
+    root.append(title.bar, h('div', {class: 'col'}, title.head, D.search, D.nbSeg, D.grpSeg, D.entries));
     for (const evt of ['notes:changed', 'data:changed']) on(evt, () => { if (!el.hidden) render(); });
   },
   show(params = {}) { if (params.tab === 'marks' || params.tab === 'notes') tab = params.tab; render(); },

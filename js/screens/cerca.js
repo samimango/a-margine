@@ -9,6 +9,7 @@ import {openRef, openNote} from '../core/nav.js';
 import {segmented} from '../components/seg.js';
 import {entryRow} from '../components/entry.js';
 import {on} from '../core/bus.js';
+import {largeTitle} from '../components/largetitle.js';
 
 let el, D = {}, srTab = 'bible', searchRun = 0, searchTerm = '', nextStart = 1;
 
@@ -93,7 +94,8 @@ export default {
     D.more = h('button', {class: 'link', id: 'moreHits', type: 'button', hidden: true, text: 'Altri risultati', on: {click: () => searchBible(true)}});
     D.recentChips = h('div', {class: 'chips', id: 'recentChips'});
     D.recentBox = h('div', {id: 'recentS', hidden: true}, text('h2', 'Ricerche recenti', 'sec'), D.recentChips);
-    root.append(h('div', {class: 'col'}, h('h1', {class: 'big'}, 'Cerca'), D.form, D.jump, D.recentBox, D.seg, D.help, D.status, D.hits, D.more));
+    const title = largeTitle('Cerca');
+    root.append(title.bar, h('div', {class: 'col'}, title.head, D.form, D.jump, D.recentBox, D.seg, D.help, D.status, D.hits, D.more));
     draw();
     for (const evt of ['notes:changed', 'data:changed']) on(evt, () => { if (!el.hidden && srTab === 'notes') renderNoteSearch(); });
   },

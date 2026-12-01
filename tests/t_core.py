@@ -114,7 +114,7 @@ def temi(env, dev):
     pg = env.new(dev, storage={'margine.theme': 'light'})
     eq(pg.evaluate("document.documentElement.dataset.theme"), 'light')
     pg.click('#settingsBtn'); pg.wait_for_selector('#themeTiles')
-    for t, bg in [('dark', 'rgb(0, 0, 0)'), ('paper', 'rgb(246, 241, 231)'), ('light', 'rgb(244, 240, 232)')]:
+    for t, bg in [('dark', 'rgb(0, 0, 0)'), ('paper', 'rgb(246, 241, 231)'), ('light', 'rgb(242, 242, 247)')]:
         pg.click(f'#themeTiles [data-theme={t}]'); pg.wait_for_timeout(350)
         eq(pg.evaluate("document.documentElement.dataset.theme"), t)
         eq(ls(pg, 'margine.theme'), t)

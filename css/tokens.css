@@ -1,51 +1,51 @@
-/* TOKEN DI DESIGN — unica fonte per colori, tipografia, raggi e ombre. Tre temi: light, paper, dark (nero puro).
+/* TOKEN DI DESIGN — unica fonte per colori, tipografia, raggi e ombre. Tre temi: light (predefinito, iOS), paper (carta), dark (iOS, nero puro).
    Il tema è scelto da <html data-theme="…"> (impostato da uno script in index.html prima del primo disegno).
    Le feature NON devono usare colori fissi: usano questi token. */
 :root {
-  /* tipografia */
+  /* tipografia: interfaccia e titoli in carattere di sistema (SF su Apple). Il testo biblico e le copertine restano invariati. */
   --serif-read: "Crimson Text", "Newsreader", Georgia, "Times New Roman", serif;   /* testo biblico, citazioni */
-  --serif-head: "Lora", Georgia, "Times New Roman", serif;                         /* titoli */
+  --serif-head: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", sans-serif;   /* titoli (ora di sistema, come iOS) */
   --serif-cover: "Cardo", Georgia, serif;                                          /* copertine */
-  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;               /* interfaccia */
+  --sans: -apple-system, BlinkMacSystemFont, system-ui, "Helvetica Neue", sans-serif;   /* interfaccia */
   --verse-size: 21px; --verse-lh: 1.65;                                            /* impostati da Aspetto della lettura */
 
-  /* accenti dei libri (per sezione e copertina) */
+  /* accenti dei libri (per copertina, barra di lettura e testo del capitolo) */
   --terra: #b45c3a; --sage: #6d8062; --night: #233252; --ochre: #b8882e; --bord: #722c39; --gold: #a8833a; --slate: #4a5663; --teal: #35545c;
   --bk: #b45c3a; --bk-ac: #f6dcc4;            /* colore del libro corrente: scritti dalle schermate Oggi, Leggi, Libro */
   --accent-book: var(--bk);
 
-  /* forma */
-  /* raggi: esterno = interno + padding. xs cover e barre · ctl controlli 10 · sm 12 · md 14 pannelli piccoli · card 16 · panel 20 fogli e pannelli grandi */
-  --r-xs: 4px; --r-ctl: 10px; --r-sm: 12px; --r-md: 14px; --r-card: 16px; --r-panel: 20px; --r-pill: 999px;
-  --tab-h: 62px; --colw: 680px; --pad: 18px; --hit: 44px;
+  /* forma: iOS — controlli e card 10, pannelli e fogli 14 */
+  --r-xs: 4px; --r-ctl: 10px; --r-sm: 10px; --r-md: 10px; --r-card: 10px; --r-panel: 14px; --r-pill: 999px;
+  --tab-h: 49px; --navh: 44px; --colw: 680px; --pad: 16px; --hit: 44px;
   --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
   --dock: 78px; --actions-h: 0px;
 
-  /* tema chiaro (predefinito) */
-  --bg: #f4f0e8; --card: #fffdf9; --ink: #1d1a16; --dim: #625a4e; --line: rgba(60, 45, 20, .11);
-  --glass: rgba(250, 246, 238, .66); --chip: #ebe5d8; --pill: rgba(60, 40, 10, .09);
-  --accent: #b45c3a; --accent-text: #94462a; --accent-ink: #ffffff; --ribbon: #b03a2a; --toast: #201c18;
-  --sel: rgba(180, 92, 58, .24); --scrim: rgba(24, 14, 4, .38);
-  --shadow-card: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 0 0 .6px var(--line), 0 10px 24px -14px rgba(60, 40, 10, .28);
-  --shadow-tab: 0 14px 34px -10px rgba(40, 25, 5, .35), inset 0 0 0 .6px rgba(255, 255, 255, .55), 0 0 0 .6px var(--line);
+  /* tema chiaro (predefinito): systemGroupedBackground, card bianche, separatori 0,5 px */
+  --bg: #f2f2f7; --card: #ffffff; --ink: #000000; --dim: rgba(60, 60, 67, .6); --line: rgba(60, 60, 67, .29);
+  --glass: rgba(249, 249, 249, .94); --chip: rgba(118, 118, 128, .12); --pill: rgba(118, 118, 128, .12);
+  --accent: #0e235a; --accent-text: #0e235a; --accent-ink: #ffffff; --ribbon: #d0342c; --toast: #1c1c1e;
+  --sel: rgba(0, 122, 255, .2); --scrim: rgba(0, 0, 0, .4);
+  --shadow-card: none;
+  --shadow-tab: none;
   /* i cinque colori di evidenziazione: pallino (--dN) e fondo del testo (--cN) */
   --d1: #d4a62a; --d2: #5b78a8; --d3: #6f8a62; --d4: #b9606f; --d5: #84689f;
   --c1: rgba(212, 166, 42, .34); --c2: rgba(91, 120, 168, .28); --c3: rgba(111, 138, 98, .30); --c4: rgba(185, 96, 111, .28); --c5: rgba(132, 104, 159, .28);
   color-scheme: light;
 }
+/* tema carta: disponibile da Impostazioni, non predefinito. Stessa accento blu. */
 :root[data-theme="paper"] {
-  --bg: #f6f1e7; --card: #fffdf9; --ink: #221d16; --dim: #625a4e; --line: rgba(60, 45, 20, .12);
-  --glass: rgba(250, 245, 234, .7); --chip: #ece5d4;
+  --bg: #f6f1e7; --card: #fffdf9; --ink: #221d16; --dim: rgba(98, 90, 78, .9); --line: rgba(60, 45, 20, .16);
+  --glass: rgba(250, 245, 234, .92); --chip: #ece5d4;
 }
 /* Ambito scuro locale: `.theme-dark-scope` su un elemento (es. un foglio) ridefinisce gli stessi token del tema scuro, qualunque sia il tema dell'app */
 :root[data-theme="dark"], .theme-dark-scope {
-  --bg: #000000; --card: #101010; --ink: #f3efe8; --dim: #9a958b; --line: rgba(255, 255, 255, .1);
-  --glass: rgba(28, 28, 28, .62); --chip: #1b1b1b; --pill: rgba(255, 255, 255, .12);
-  --accent: #e08a66; --accent-text: #e08a66; --accent-ink: #1a0f08; --ribbon: #d9553f; --toast: #2a2724;
-  --sel: rgba(224, 138, 102, .30); --scrim: rgba(0, 0, 0, .6);
+  --bg: #000000; --card: #1c1c1e; --ink: #ffffff; --dim: rgba(235, 235, 245, .6); --line: rgba(84, 84, 88, .65);
+  --glass: rgba(28, 28, 30, .94); --chip: #2c2c2e; --pill: rgba(118, 118, 128, .24);
+  --accent: #597fe6; --accent-text: #597fe6; --accent-ink: #1a0f08; --ribbon: #ff453a; --toast: #2c2c2e;
+  --sel: rgba(10, 132, 255, .3); --scrim: rgba(0, 0, 0, .6);
   --accent-book: var(--bk-ac);
-  --shadow-card: 0 0 0 .6px var(--line);
-  --shadow-tab: 0 14px 34px -10px #000, inset 0 0 0 .6px rgba(255, 255, 255, .16);
+  --shadow-card: none;
+  --shadow-tab: none;
   --d1: #e2b640; --d2: #7b97c8; --d3: #8fae80; --d4: #d17f8d; --d5: #a58ac2;
   --c1: rgba(226, 182, 64, .34); --c2: rgba(123, 151, 200, .32); --c3: rgba(143, 174, 128, .30); --c4: rgba(209, 127, 141, .30); --c5: rgba(165, 138, 194, .32);
   color-scheme: dark;

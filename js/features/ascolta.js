@@ -6,7 +6,7 @@
      la prima speak() parte SINCRONA nel gesto dell'utente (annuncio «Libro, capitolo N»: niente voce muta di sblocco), cane da guardia se onend non arriva, avviso se onstart non arriva (iPhone in silenzioso), ripresa dopo visibilitychange.
    Pausa = si ferma e si riparte dall'inizio della frase corrente: pause()/resume() su iOS e Android non sono affidabili.
    Dati: margine.ascolta.rate | .voice | .next */
-import {registerFeature, ctx} from '../core/features.js';
+import {registerFeature, ctx, showToggleItem} from '../core/features.js';
 
 const {store, notes, chapters, bible, ui, bus, dom, icons, covers, router, nav, api} = ctx;
 const {h, text, reduceMotion} = dom;
@@ -511,7 +511,7 @@ registerFeature({
   heroActions: [{id: 'ascolta', label: 'Ascolta', icon: 'asc-headphones', order: 10, run: () => startFromPos()}],
   verseActions: [{id: 'ascolta', label: 'Ascolta da qui', icon: 'asc-headphones', order: 25, when: () => supported(), run: sel => start(sel.book, sel.ch, sel.from)}],
   readerTopActions: [{id: 'ascolta', label: 'Ascolta il capitolo', icon: 'asc-headphones', order: 10, when: () => supported(), run: ({book, ch, v, anchor}) => startChoose(book, ch, v, {openSheet: true}, anchor)}],
-  settings: [{id: 'ascolta-voce', section: 'Ascolto', order: 10, label: 'Voce per la lettura', render: settingsRow}],
+  settings: [showToggleItem('ascolta', 'Ascolta', 'Ascolto', 5), {id: 'ascolta-voce', section: 'Ascolto', order: 10, label: 'Voce per la lettura', render: settingsRow}],
   textDecorators: [{id: 'ascolta', order: 90, decorate(textEl, info) {
     if (active() && info.book === P.b && info.ch === P.c && verseOf()?.n === info.n) textEl.parentNode?.classList.add('f-ascolta-now');
   }}],

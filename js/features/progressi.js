@@ -1,6 +1,6 @@
 /* Progressi: schermata di statistiche calcolate dai dati locali del nucleo (margine.days, margine.read, note e colori).
    Raggiungibile dalle cifre in Oggi (le rende tappabili il nucleo se la schermata esiste) e da Impostazioni › Studio. Nessun dato nuovo salvato. */
-import {registerFeature, ctx} from '../core/features.js';
+import {registerFeature, ctx, showToggleItem} from '../core/features.js';
 
 const {store, notes, dom, icons, router, bible, bus} = ctx;
 const {h, text, isoDay} = dom;
@@ -88,7 +88,7 @@ registerFeature({
     },
     show() { render(); },
   }],
-  settings: [{id: 'progressi', section: 'Studio', order: 20, label: 'Progressi', icon: 'flame',
+  settings: [showToggleItem('progressi', 'Progressi', 'Studio', 5), {id: 'progressi', section: 'Studio', order: 20, label: 'Progressi', icon: 'flame',
     value: () => { const n = Object.keys(notes.readMap()).length; return plural(n, 'capitolo letto', 'capitoli letti') + ' · ' + notes.streak() + ' di fila'; },
     onTap: () => router.go('progressi')}],
 });

@@ -57,8 +57,8 @@ export default {
   id: 'impostazioni', tab: 'oggi', title: 'Impostazioni',
   build(root) {
     el = root; body = h('div', {class: 'col settings'});
-    root.append(topbar({title: 'Impostazioni', backTo: 'oggi'}), body);
-    for (const evt of ['sync:state', 'config:changed', 'data:changed']) on(evt, () => { if (!el.hidden) render(); });
+    root.append(topbar({title: 'Impostazioni', backTo: 'oggi', backLabel: 'Oggi'}), body);
+    for (const evt of ['sync:state', 'config:changed', 'data:changed', 'features:changed']) on(evt, () => { if (!el.hidden) render(); });
   },
   show() { render(); },
 };

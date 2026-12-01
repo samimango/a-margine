@@ -12,6 +12,7 @@ import * as chapters from '../core/chapters.js';
 import {openRef, openNote} from '../core/nav.js';
 import {on} from '../core/bus.js';
 import {liveConflicts, renderConflicts} from '../components/conflicts.js';
+import {largeTitle} from '../components/largetitle.js';
 
 let el, parts = {};
 
@@ -19,7 +20,6 @@ function dateEyebrow() {
   const s = new Date().toLocaleDateString('it-IT', {weekday: 'long', day: 'numeric', month: 'long'});
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
-const greeting = () => { const hr = new Date().getHours(); return hr < 12 ? 'Buongiorno' : hr < 18 ? 'Buon pomeriggio' : 'Buonasera'; };
 
 function row(label, onclick, sub) {
   return h('button', {class: 'row', type: 'button', on: {click: onclick}}, h('span', {class: 'row-main'}, h('b', {text: label}), sub ? h('small', {text: sub}) : null), icon('chev', 16));
@@ -54,6 +54,7 @@ function renderHero() {
 /* una riga di testo sotto la scheda: solo le cifre maggiori di zero; senza cifre, niente riga */
 function renderStats() {
   const s = notes.stats(), box = parts.stats; box.replaceChildren();
+  if (!features.featureShown('progressi')) { box.hidden = true; return; }   // Progressi spento di serie: niente cifre
   const tap = router.hasScreen('progressi');
   const items = [[s.streak, s.streak === 1 ? 'giorno di fila' : 'giorni di fila'], [s.chapters, s.chapters === 1 ? 'capitolo letto' : 'capitoli letti'], [s.books, s.books === 1 ? 'libro finito' : 'libri finiti']].filter(([n]) => n > 0);
   box.hidden = !items.length;
@@ -108,7 +109,7 @@ function renderHint() {
 
 export function render() {
   if (!el || el.hidden) return;
-  parts.greet.textContent = greeting(); parts.date.textContent = dateEyebrow();
+  parts.date.textContent = dateEyebrow();
   renderHero(); renderStats(); renderCards(); renderRecents(); renderBookmarks(); renderLastMed(); renderHint(); renderConflicts(parts.conflicts);
 }
 
@@ -117,15 +118,16 @@ export default {
   build(root) {
     el = root;
     parts = {
-      date: text('div', '', 'eyebrow'), greet: h('h1', {class: 'big', id: 'greet'}),
+      date: text('div', '', 'eyebrow'),
       hero: h('div', {class: 'hero card', id: 'hero'}), stats: h('p', {class: 'stats', hidden: true}), cards: h('div', {class: 'home-cards'}),
       recent: h('div', {class: 'recents'}), bm: h('div', {class: 'rows'}), med: h('div'),
       hint: h('p', {class: 'hint', id: 'syncState', role: 'status'}), conflicts: h('div', {class: 'conflicts', id: 'conflicts', hidden: true}),
     };
     parts.recentBox = h('div', {hidden: true}, text('h2', 'Letti di recente', 'sec'), parts.recent);
-    root.append(h('div', {class: 'col'},
-      h('div', {class: 'oggi-head'}, h('div', {}, parts.date, parts.greet),
-        h('button', {class: 'avatar', id: 'settingsBtn', type: 'button', 'aria-label': 'Impostazioni', on: {click: () => router.go('impostazioni')}}, icon('person', 18))),
+    const title = largeTitle('Oggi', {id: 'greet'}, [h('button', {class: 'avatar', id: 'settingsBtn', type: 'button', 'aria-label': 'Impostazioni', on: {click: () => router.go('impostazioni')}}, icon('person', 16))]);
+    root.append(title.bar, h('div', {class: 'col'},
+      h('div', {class: 'oggi-head'}, title.head),
+      parts.date,
       parts.hero, parts.stats, parts.cards, parts.recentBox,
       text('h2', 'Segnalibri', 'sec'), parts.bm, text('h2', 'Ultima meditazione', 'sec'), parts.med, parts.hint, parts.conflicts));
     liveConflicts(parts.conflicts);
@@ -134,6 +136,7 @@ export default {
     on('sync:state', live(renderHint)); on('config:changed', live(renderHint));
     for (const evt of ['notes:changed', 'data:changed']) on(evt, live(() => { renderStats(); renderRecents(); renderBookmarks(); renderLastMed(); }));
     on('theme:changed', live(render));
+    on('features:changed', live(render));
   },
   show() { render(); },
 };

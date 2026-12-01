@@ -5,7 +5,8 @@
      {luogo: '<id luogo>'}        apre la mappa centrata sul luogo e la sua scheda (id come in data/places.json, es. 'gerusalemme')
      {misura: '<id misura>'}      apre la scheda di una misura/moneta/ora/mese/festa (id come in data/measures.json, es. 'talento')
      {personaggio: '<id>'}        apre la scheda di un personaggio (id come in data/people.json, es. 'abramo')
-     {sezione: 'luoghi'|'misure'|'tempo'|'personaggi'|'mappa'}   apre direttamente una sezione
+     {sezione: 'luoghi'|'misure'|'tempo'|'personaggi'|'mappa'|'atlante'}   apre direttamente una sezione (atlante: l'elenco delle tavole)
+     {tavola: '<id tavola>'}      apre direttamente una tavola dell'atlante (es. 'esodo')
      {from: '<id schermata>'}     schermata a cui tornare con «Indietro» (default: quella da cui si arriva)
    Esempio:  ctx.router.go('mondo', {luogo: 'betania', from: 'leggi'})
    Dati caricati una sola volta (fetch di data/*.json) e solo quando servono; CSS e mappa in moduli caricati al primo uso. */
@@ -66,7 +67,8 @@ registerFeature({
     return h('button', {class: 'card f-mondo-home', type: 'button', 'aria-label': 'Esplora il Mondo della Bibbia', on: {click: () => ctx.router.go('mondo', {from: 'oggi'})}},
       pv, h('span', {class: 'f-mondo-homebar'}, h('span', {class: 'f-mondo-homet'}, h('small', {class: 'eyebrow', text: 'Esplora'}), h('b', {text: 'Mondo della Bibbia'}), h('i', {text: 'Mappa, luoghi, misure, tempo e personaggi'})), h('span', {class: 'f-mondo-go'}, 'Esplora', ctx.icons.icon('chev', 15, 2.2))));
   }}],
-  settings: [{id: 'mondo', section: 'Studio', label: 'Mondo della Bibbia', value: 'Mappa, luoghi, misure, tempo e personaggi', icon: 'grid', order: 10, onTap: ctx => ctx.router.go('mondo', {from: 'impostazioni'})}],
+  settings: [{id: 'mondo', section: 'Studio', label: 'Mondo della Bibbia', value: 'Mappa, luoghi, misure, tempo e personaggi', icon: 'grid', order: 10, onTap: ctx => ctx.router.go('mondo', {from: 'impostazioni'})},
+    {id: 'mondo-crediti', section: 'Altro', label: 'Crediti delle mappe', render: (r, ctx) => r.append(ctx.dom.h('p', {class: 'f-mondo-attrib', text: CREDITI_ATLANTE}))}],
   screens: [{id: 'mondo', title: 'Mondo della Bibbia', tab: 'oggi', build: buildScreen, show: showScreen, hide: hideScreen}],
   onReady() {
     /* a riposo scalda la cache dei dati, così «Mondo» funziona anche senza rete */
@@ -91,29 +93,66 @@ function buildScreen(root, ctx) {
   S.body.append(S.el.hub);
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || S.root.hidden || S.view === 'hub' || openSh) return;
-    showView('hub');
+    goBack();
   });
 }
 function goBack() {
+  if (S.view === 'tavola') { closeTavola(); showView('atlante'); return; }
   if (S.view !== 'hub') { showView('hub'); return; }
   S.ctx.router.back(S.backTo || 'oggi');
 }
 function showView(v) {
   S.view = v;
   for (const [k, e] of Object.entries(S.el)) e.hidden = k !== v;
-  if (v !== 'hub' && !S.el[v]) { S.el[v] = buildList(v); S.body.append(S.el[v]); S.el[v].hidden = false; }
-  S.title.textContent = {hub: 'Mondo della Bibbia', luoghi: 'Luoghi', misure: 'Misure e monete', tempo: 'Il tempo', personaggi: 'Personaggi'}[v];
+  if (v === 'atlante' && !S.el[v]) { S.el[v] = buildAtlante(); S.body.append(S.el[v]); S.el[v].hidden = false; }
+  else if (v !== 'hub' && v !== 'tavola' && !S.el[v]) { S.el[v] = buildList(v); S.body.append(S.el[v]); S.el[v].hidden = false; }
+  S.title.textContent = {hub: 'Mondo della Bibbia', luoghi: 'Luoghi', misure: 'Misure e monete', tempo: 'Il tempo', personaggi: 'Personaggi', atlante: 'Atlante biblico', tavola: 'Atlante biblico'}[v];
   window.scrollTo(0, 0);
   if (v === 'hub') requestAnimationFrame(() => S.map?.resize());
+  if (v === 'tavola') requestAnimationFrame(() => S.atl?.resize());
 }
+
+/* ---------- Atlante biblico: elenco delle tavole e una tavola alla volta (modulo caricato al bisogno) ---------- */
+let atlasLib = null;
+/* stesso testo di ATTRIBUZIONE in mondo-atlante.js (licenza CC BY-SA 4.0 delle tavole) */
+const CREDITI_ATLANTE = 'Mappe tradotte e adattate da Bibbia Studio. L’opera originale di Biblica, Inc. è disponibile gratuitamente su www.biblica.com e open.bible. Licenza CC BY-SA 4.0';
+const loadAtlas = () => {
+  if (!atlasLib) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../../css/f-atlante.css', import.meta.url).href; document.head.append(l); }
+  return atlasLib ??= import('./mondo-atlante.js');
+};
+function buildAtlante() {
+  const {h} = S.ctx.dom;
+  const box = h('div', {class: 'f-mondo-list f-atl-list', 'data-view': 'atlante'}, h('p', {class: 'f-mondo-loading', text: 'Carico l’atlante…'}));
+  Promise.all([loadAtlas(), load('places')]).then(([mod, places]) => {
+    S.byId ||= Object.fromEntries(places.map(p => [p.id, p]));
+    const rows = mod.elencoTavole({byId: S.byId, onOpen: id => openTavola(id)});
+    const note = h('p', {class: 'f-mondo-attrib', text: CREDITI_ATLANTE});
+    box.replaceChildren(rows, note, footer());
+  }).catch(e => { console.error('mondo: atlante', e); box.replaceChildren(h('p', {class: 'f-mondo-loading', text: 'L’atlante non è disponibile: riprova con la rete attiva.'})); });
+  return box;
+}
+async function openTavola(id) {
+  const {h} = S.ctx.dom;
+  try {
+    const [mod, places] = await Promise.all([loadAtlas(), load('places')]);
+    S.byId ||= Object.fromEntries(places.map(p => [p.id, p]));
+    closeTavola();
+    if (!S.el.tavola) { S.el.tavola = h('div', {class: 'f-atl-tv', id: 'mondoTavola'}); S.body.append(S.el.tavola); }
+    S.atl = mod.apriTavola(S.el.tavola, id);
+    if (!S.atl) { S.ctx.ui.toast('Tavola non trovata'); return; }
+    showView('tavola');
+  } catch (e) { console.error('mondo: tavola', e); S.ctx.ui.toast('La tavola non è disponibile: riprova con la rete attiva.'); }
+}
+function closeTavola() { S.atl?.close(); S.atl = null; }
 
 async function showScreen(params, prev) {
   S.active = true;
   if (params.from) S.backTo = params.from;
   else if (!S.leaving && prev && prev !== 'mondo') S.backTo = prev;
   S.leaving = false;
-  const wantMap = Boolean(params.luogo) || params.sezione === 'mappa' || (!params.misura && !params.personaggio && !params.sezione);
-  if (params.sezione && params.sezione !== 'mappa' && S.view !== params.sezione) showView(params.sezione);
+  const wantMap = !params.tavola && (Boolean(params.luogo) || params.sezione === 'mappa' || (!params.misura && !params.personaggio && !params.sezione));
+  if (params.tavola) { openTavola(params.tavola); }
+  else if (params.sezione && params.sezione !== 'mappa' && S.view !== params.sezione) showView(params.sezione);
   else if (wantMap && S.view !== 'hub') showView('hub');
   else if (S.view === 'hub') showView('hub');
   if (S.view === 'hub') ensureMap();
@@ -156,7 +195,7 @@ function buildHub() {
     h('span', {class: 'f-mondo-tic'}, ico(ic, 20)), h('b', {text: title}), h('small', {text: sub}));
   const el = h('div', {class: 'f-mondo-hub'},
     h('h1', {class: 'big f-mondo-h1', text: 'Mondo della Bibbia'}), h('div', {class: 'f-mondo-barra'}, lvRow, btnFiltri), S.mapSlot,
-    h('div', {class: 'f-mondo-grid'}, tile('luoghi', 'pin', 'Luoghi', 'Città, monti e mari'), tile('misure', 'scale', 'Misure e monete', 'Talento, siclo, cubito'), tile('tempo', 'clock', 'Il tempo', 'Ore del giorno e feste'), tile('personaggi', 'person', 'Personaggi', 'Da Adamo a Paolo')),
+    h('div', {class: 'f-mondo-grid'}, tile('luoghi', 'pin', 'Luoghi', 'Città, monti e mari'), tile('misure', 'scale', 'Misure e monete', 'Talento, siclo, cubito'), tile('tempo', 'clock', 'Il tempo', 'Ore del giorno e feste'), tile('personaggi', 'person', 'Personaggi', 'Da Adamo a Paolo'), tile('atlante', 'map', 'Atlante', 'Dodici tavole a colori')),
     footer());
   sync();
   return el;
@@ -322,6 +361,7 @@ function later(f, ms) { const t = setTimeout(() => { S.timers.delete(t); if (S.a
 /* uscita dalla schermata Mondo: niente foglio orfano, niente attese */
 function hideScreen() {
   S.active = false;
+  closeTavola();
   for (const t of S.timers) clearTimeout(t);
   S.timers.clear();
   openSh?.close();

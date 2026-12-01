@@ -102,7 +102,7 @@ def mondo_parametri_e_ingressi(env, dev):
     check(pg.is_visible('.f-mondo-home')); shot(pg, f'mondo_oggi_{dev}')
     pg.click('.f-mondo-home'); pg.wait_for_selector('#scr-mondo:not([hidden])'); pg.click('#mondoBack'); pg.wait_for_selector('#greet')
     # impostazioni
-    pg.click('#settingsBtn'); pg.click('[data-section=Studio] .row'); pg.wait_for_selector('#scr-mondo:not([hidden])'); pg.click('#mondoBack'); pg.wait_for_selector('#scr-impostazioni:not([hidden])')
+    pg.click('#settingsBtn'); pg.click('[data-section=Studio] .row:not(.custom)'); pg.wait_for_selector('#scr-mondo:not([hidden])'); pg.click('#mondoBack'); pg.wait_for_selector('#scr-impostazioni:not([hidden])')
     go_mondo(pg, misura='talento'); pg.wait_for_selector('.sheet [data-kind=misura]'); pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
     go_mondo(pg, personaggio='abraamo'); pg.wait_for_selector('.sheet [data-kind=personaggio]'); pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
     for th in ['light', 'paper', 'dark']:
@@ -146,7 +146,7 @@ def mondo_card_hub_testo_visibile(env, dev):
     for th in ('dark', 'paper'):
         pg = env.new(dev, storage={'margine.theme': th}); mock_tiles(pg); go_mondo(pg); pg.wait_for_selector('.f-mondo-tile-btn')
         r = pg.eval_on_selector_all('.f-mondo-tile-btn', "els=>els.map(e=>{const b=e.querySelector('b'),s=e.querySelector('small');const cs=x=>getComputedStyle(x);return [b.textContent,s.textContent,cs(b).color,cs(e).backgroundColor,b.getBoundingClientRect().width,s.getBoundingClientRect().height]})")
-        eq(len(r), 4)
+        eq(len(r), 5)  # quattro riquadri più l'Atlante
         for t, sub, col, bg, w, hh in r: check(t and sub and col != bg and w > 20 and hh > 8, str((t, col, bg)))
 
 def _center(pg, sel):
@@ -308,3 +308,93 @@ def mondo_citta_sulla_costa_e_nell_entroterra(env, dev):
     box = pg.eval_on_selector('.f-mondo-map', 'e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]}')
     for l in pg.eval_on_selector_all('.f-mondo-pt.wat:not([hidden]) .f-mondo-lbl', 'els=>els.map(e=>{const r=e.getBoundingClientRect();return [e.textContent,r.left,r.top,r.right,r.bottom]})'):
         check(l[1] >= box[0] - 1 and l[3] <= box[2] + 1 and l[2] >= box[1] - 1 and l[4] <= box[3] + 1, f'etichetta tagliata: {l[0]}')
+
+## ---------- Atlante biblico (dodici tavole Biblica, CC BY-SA 4.0) ----------
+ATL_IDS = ['OT012', 'OT030', 'OT053', 'OT125', 'NT001', 'NT003', 'NT005', 'NT006', 'NT007', 'NT008', 'NT024', 'NT048']
+ATL_OUT = Path('/tmp/atlante')
+
+def mondo_atlante_loaded(pg, timeout=8000):
+    # attesa esplicita (niente wait_for_function con stringhe: la CSP della pagina lo vieta)
+    import time
+    t0 = time.time()
+    while time.time() - t0 < timeout / 1000:
+        if pg.evaluate("(()=>{const i=document.querySelector('#mondoTavola .f-atl-img');return !!i&&i.complete&&i.naturalWidth>0})()"): return
+        pg.wait_for_timeout(100)
+    raise AssertionError('immagine della tavola non caricata')
+
+def mondo_atlante_open(pg, tid):
+    pg.evaluate("i=>import('/js/core/router.js').then(r=>r.go('mondo',{tavola:i}))", tid)
+    mondo_atlante_loaded(pg)
+    pg.wait_for_timeout(150)
+
+@test('phone')
+def mondo_atlante_elenco_dodici_tavole(env, dev):
+    pg = env.new(dev)
+    go_mondo(pg, sezione='atlante'); pg.wait_for_selector('.f-atl-row'); pg.wait_for_timeout(300)
+    eq(pg.locator('.f-atl-row').count(), 12)
+    ids = pg.eval_on_selector_all('.f-atl-row', 'els=>els.map(e=>e.dataset.id)')
+    eq(ids, ATL_IDS)
+    check(all(t.strip() for t in pg.eval_on_selector_all('.f-atl-row b', 'els=>els.map(e=>e.textContent)')), 'titoli vuoti')
+    check(all(t.strip() for t in pg.eval_on_selector_all('.f-atl-row small', 'els=>els.map(e=>e.textContent)')), 'sottotitoli vuoti')
+    check(pg.locator('text=Righello').count() == 0, 'righello ancora presente')
+    check(pg.locator('.f-atl-attrib, .f-mondo-attrib', has_text='CC BY-SA 4.0').count() >= 1, 'crediti assenti nell\'elenco')
+    pg.locator('.f-atl-row').nth(0).scroll_into_view_if_needed(); pg.wait_for_timeout(400)
+    check(pg.evaluate("document.querySelector('.f-atl-row img').complete && document.querySelector('.f-atl-row img').naturalWidth>0"), 'miniatura non caricata')
+    ATL_OUT.mkdir(exist_ok=True); pg.screenshot(path=str(ATL_OUT / 'biblica-elenco.png'))
+    no_hscroll(pg)
+
+@test('phone')
+def mondo_atlante_ogni_tavola_si_apre_e_carica(env, dev):
+    pg = env.new(dev)
+    go_mondo(pg, sezione='atlante'); pg.wait_for_selector('.f-atl-row'); pg.wait_for_timeout(200)
+    for tid in ATL_IDS:
+        pg.click(f'.f-atl-row[data-id={tid}]')
+        pg.wait_for_selector('#mondoTavola .f-atl-img'); pg.wait_for_timeout(150)
+        mondo_atlante_loaded(pg)
+        check(pg.evaluate("document.querySelector('#mondoTavola .f-atl-img').getAttribute('src').endsWith('/img/atlante/%s.webp')" % tid), 'immagine sbagliata ' + tid)
+        check(pg.is_visible('#mondoTavola .f-atl-stage'), 'vista non visibile ' + tid)
+        check(pg.locator('#mondoTavola .f-atl-attrib', has_text='CC BY-SA 4.0').count() == 1, 'crediti assenti ' + tid)
+        check(pg.locator('#mondoTavola button', has_text='Righello').count() == 0, 'righello ' + tid)
+        no_hscroll(pg)
+        pg.click('#mondoBack'); pg.wait_for_selector('.f-atl-row')
+
+@test('phone')
+def mondo_atlante_zoom_pan_doppio_tocco_tutta(env, dev):
+    pg = env.new(dev)
+    mondo_atlante_open(pg, 'NT007')
+    scale = lambda: pg.evaluate("parseFloat(document.querySelector('#mondoTavola .f-atl-stage').dataset.zoom)")
+    eq(scale(), 1.0, 'zoom iniziale')
+    box = pg.eval_on_selector('#mondoTavola .f-atl-stage', 'e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]}')
+    cx, cy = box[0] + box[2] / 2, box[1] + box[3] / 2
+    pg.mouse.click(cx, cy); pg.wait_for_timeout(60); pg.mouse.click(cx, cy); pg.wait_for_timeout(200)
+    check(scale() > 2.0, f'doppio tocco: zoom {scale()}')
+    before = pg.evaluate("getComputedStyle(document.querySelector('#mondoTavola .f-atl-img')).transform")
+    pg.mouse.move(cx, cy); pg.mouse.down(); pg.mouse.move(cx + 60, cy + 40, steps=6); pg.mouse.up(); pg.wait_for_timeout(120)
+    after = pg.evaluate("getComputedStyle(document.querySelector('#mondoTavola .f-atl-img')).transform")
+    check(before != after, 'trascinamento senza effetto')
+    pg.click('#mondoTavola button[aria-label="Riduci"]'); pg.wait_for_timeout(80)
+    check(scale() < 2.5, 'pulsante Riduci')
+    pg.click('#mondoTavola button:text-is("Tutta")'); pg.wait_for_timeout(120)
+    eq(scale(), 1.0, 'Tutta')
+    pg.click('#mondoTavola button[aria-label="Ingrandisci"]'); pg.wait_for_timeout(80)
+    check(scale() > 1.2, 'pulsante Ingrandisci')
+    pg.click('#mondoTavola button:text-is("Tutta")'); pg.wait_for_timeout(80)
+    pg.screenshot(path=str(ATL_OUT / 'biblica-gerusalemme.png'))
+    no_hscroll(pg)
+
+@test('phone')
+def mondo_atlante_schermate_quattro_tavole(env, dev):
+    pg = env.new(dev)
+    for tid, name in [('NT007', 'gerusalemme'), ('OT053', 'tribu'), ('NT005', 'galilea'), ('NT024', 'paolo')]:
+        mondo_atlante_open(pg, tid)
+        pg.click('#mondoTavola button:text-is("Tutta")'); pg.wait_for_timeout(80)
+        pg.screenshot(path=str(ATL_OUT / f'biblica-{name}.png'))
+        pg.click('#mondoBack'); pg.wait_for_timeout(120)
+
+@test('phone')
+def mondo_atlante_crediti_in_impostazioni(env, dev):
+    pg = env.new(dev)
+    pg.evaluate("()=>import('/js/core/router.js').then(r=>r.go('impostazioni'))")
+    pg.wait_for_timeout(400)
+    check(pg.locator('.row.custom', has_text='Mappe tradotte e adattate da Bibbia Studio').count() == 1, 'crediti non in Impostazioni')
+    check(pg.locator('.row.custom', has_text='CC BY-SA 4.0').count() == 1, 'licenza non indicata')

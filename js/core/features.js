@@ -31,16 +31,39 @@ export function registerFeature(def) {
 }
 export const features = () => [...registry.values()];
 
-/* Raccoglie le voci di un hook da tutte le feature, ordinate per `order` (default 100) */
-function collect(hook) {
+/* Funzioni nascoste di serie (Ascolta, Progressi): compaiono in Oggi e nel lettore solo se l'interruttore «Mostra …» in Impostazioni è acceso.
+   Restano registrate e raggiungibili: le loro voci di Impostazioni con `toggle: true` sono sempre visibili. */
+const SHOW_KEY = {ascolta: 'margine.show.ascolta', progressi: 'margine.show.progressi'};
+export const featureShown = id => !SHOW_KEY[id] || localStorage.getItem(SHOW_KEY[id]) === '1';
+export function setFeatureShown(id, on) {
+  try { localStorage.setItem(SHOW_KEY[id], on ? '1' : '0'); } catch { /* memoria piena: resta lo stato di prima */ }
+  bus.emit('features:changed', id);
+}
+/* voce di Impostazioni con interruttore «Mostra <label>» (una riga, stile iOS) */
+export function showToggleItem(id, label, section, order) {
+  return {id: 'show-' + id, toggle: true, section, order, label: 'Mostra ' + label, render(rowEl) {
+    const sw = dom.h('button', {class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(featureShown(id)), 'aria-label': 'Mostra ' + label, on: {click: () => {
+      const on = !featureShown(id); setFeatureShown(id, on); sw.setAttribute('aria-checked', String(on));
+    }}}, dom.h('i'));
+    rowEl.append(dom.h('div', {class: 'sw-line'}, dom.h('span', {class: 'row-main'}, dom.h('b', {text: 'Mostra ' + label})), sw));
+    rowEl.append(dom.h('small', {class: 'hint', text: 'Spento di serie. Accendilo per vedere la funzione in Oggi e nel lettore.'}));
+  }};
+}
+
+/* Raccoglie le voci di un hook da tutte le feature, ordinate per `order` (default 100).
+   Le feature nascoste non portano le loro voci; `keepToggles` lascia gli interruttori (solo Impostazioni). */
+function collect(hook, keepToggles = false) {
   const out = [];
-  for (const f of registry.values()) for (const item of f[hook] || []) out.push({...item, feature: f.id});
+  for (const f of registry.values()) {
+    const shown = featureShown(f.id);
+    for (const item of f[hook] || []) if (shown || (keepToggles && item.toggle)) out.push({...item, feature: f.id});
+  }
   return out.sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
 }
 function safe(fn, label, fallback) { try { return fn(); } catch (e) { console.error('feature', label, e); return fallback; } }
 
 /* settings: [{id, section?='Altro', label, value?(ctx)->string, icon?, order?, onTap?(ctx), href?, render?(rowEl, ctx)}] */
-export const settingsItems = () => collect('settings');
+export const settingsItems = () => collect('settings', true);
 /* verseActions: [{id, label, icon, order?, when?(sel)->bool, run(sel, ctx)}] ; sel = {book,ch,from,to,ref,text,verses:[{n,text}]} */
 export const verseActions = sel => collect('verseActions').filter(a => safe(() => a.when ? a.when(sel, ctx) : true, a.id, false));
 /* textDecorators: [{id, order?, decorate(textEl, info, ctx)}] ; info = {book,ch,n,id,text} (chiamato per ogni versetto dopo il disegno) */
