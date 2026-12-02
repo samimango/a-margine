@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="it" data-theme="light"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://script.google.com https://*.googleusercontent.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bibbia Studio">
+<meta name="theme-color" content="#ffffff">
+<title>Bibbia Studio</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="mode-lettura" data-face="iowan">
+<header class="bar bar-top" id="bar-top">
+  <button class="ic" id="btn-hist" aria-label="Cronologia"></button>
+  <button class="ref" id="ref" aria-label="Scegli libro e capitolo"><span id="ref-txt">Giovanni 1</span><span class="chev" aria-hidden="true"></span></button>
+  <button class="aa" id="btn-aa" aria-label="Aspetto della lettura">Aa</button>
+</header>
+<main id="reader">
+  <div id="text" aria-live="off"></div>
+  <div id="more" class="more"></div>
+</main>
+<nav class="bar bar-bottom turn" id="turn" aria-label="Capitoli">
+  <button id="btn-prev" aria-label="Capitolo precedente"><span class="chev l" aria-hidden="true"></span>Precedente</button>
+  <button id="btn-next" aria-label="Capitolo successivo">Successivo<span class="chev" aria-hidden="true"></span></button>
+</nav>
+<button class="back" id="back" hidden></button>
+<section class="actions" id="actions" aria-label="Azioni sul versetto" hidden>
+  <button class="grab-btn" id="act-grab" aria-label="Espandi"><span class="grab"></span></button>
+  <div class="act-row">
+    <div class="dots" id="dots"></div>
+    <button class="act" id="act-med"><span class="ico" data-ico="pen"></span><span>Meditazione</span></button>
+    <button class="act" id="act-bm"><span class="ico" data-ico="bm"></span><span>Segnalibro</span></button>
+    <button class="act" id="act-copy"><span class="ico" data-ico="copy"></span><span>Copia</span></button>
+    <button class="act" id="act-share"><span class="ico" data-ico="share"></span><span>Condividi</span></button>
+  </div>
+  <div class="act-more" id="act-more" hidden></div>
+</section>
+<div class="sheet" id="sheet" hidden></div>
+<section class="editor" id="editor" aria-label="Meditazione" hidden>
+  <header class="ed-head">
+    <span class="ed-ref" id="ed-ref"></span>
+    <button class="ed-done" id="ed-done">Fine</button>
+  </header>
+  <textarea id="ed-text" aria-label="Testo della meditazione" spellcheck="true"></textarea>
+  <p class="ed-status" id="ed-status" aria-live="polite"></p>
+</section>
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body></html>

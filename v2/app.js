@@ -1,0 +1,713 @@
+/* Bibbia Studio · fase 1: il lettore.
+   Stesso origine e stessi dati dell'app «A margine»: i moduli di dati sono copie di js/core/ (non modificate) in ./core.
+   Chiavi nuove solo sotto margine.v2.*; le chiavi esistenti (margine.pos, margine.nota.*, margine.bm, margine.theme, margine.parole.*) restano quelle. */
+import * as store from './core/store.js';
+import * as notes from './core/notes.js';
+import * as chapters from './core/chapters.js';
+import * as api from './core/api.js';
+import * as sync from './core/sync.js';
+import * as theme from './core/theme.js';
+import * as accent from './core/accent.js';
+import {names, counts, bookStyle, colorNames, step, fmtRef} from './core/bible.js';
+import {on} from './core/bus.js';
+import {icon, setIcon, toast, openSheet, closeSheet, segmented} from './ui.js';
+import * as parole from './parole.js';
+import * as xref from './xref.js';
+
+const $ = id => document.getElementById(id);
+const K_HIST = 'margine.v2.hist', K_FACE = 'margine.v2.face', K_SIZE = 'margine.v2.size', K_LEAD = 'margine.v2.lead', K_MARGIN = 'margine.v2.margin', K_MODE = 'margine.v2.mode', K_CONT = 'margine.v2.cont';
+const FACES = [['iowan', 'Iowan'], ['georgia', 'Georgia'], ['sys', 'Sistema']];
+const LEADS = [[1.45, 'Stretta'], [1.65, 'Normale'], [1.9, 'Ampia']];
+const MARGINS = [[14, 'Stretti'], [22, 'Normali'], [32, 'Ampi']];
+const MODES = [['lettura', 'Lettura'], ['rif', 'Riferimenti'], ['studio', 'Studio']];
+const THEMES = [['light', 'Chiaro'], ['paper', 'Seppia'], ['dark', 'Scuro']];
+const TOP_PAD = 60;                     // spazio sotto la barra alta quando un versetto va in vista
+
+/* ---------- Stato ---------- */
+const S = {b: 42, c: 1, v: 1};
+const TEXT = {};                        // «libro.cap.vers» → testo di tutti i capitoli montati
+const idOf = (b, c, n) => b + '.' + c + '.' + n;
+const verseTextOf = (b, c, n) => TEXT[idOf(b, c, n)] ?? chapters.textOf(idOf(b, c, n)) ?? '';
+let navSeq = 0, tail = null, lastY = 0, barsOff = false, expanded = false, returnTo = null, posTimer = 0, trackRaf = 0;
+let sel = new Set(), selKey = null, edit = null, moreObs = null;
+const readSections = new Set();
+
+/* ---------- Preferenze (solo visive, nuove chiavi) ---------- */
+const num = (k, d, lo, hi) => { const raw = store.get(k); const v = Number(raw); return raw !== null && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+const pick = (k, list, d) => { const v = store.get(k); return list.some(([x]) => x === v) ? v : d; };
+const size = () => num(K_SIZE, 19, 15, 26);
+const lead = () => { const v = num(K_LEAD, 1.65, 1, 3); return LEADS.some(([x]) => x === v) ? v : 1.65; };
+const margin = () => { const v = num(K_MARGIN, 22, 8, 48); return MARGINS.some(([x]) => x === v) ? v : 22; };
+const face = () => pick(K_FACE, FACES, 'iowan');
+const mode = () => pick(K_MODE, MODES, 'lettura');
+const cont = () => store.get(K_CONT) === '1';
+
+function applyLook() {
+  const st = document.documentElement.style;
+  st.setProperty('--ts', size() + 'px');
+  st.setProperty('--lh', String(lead()));
+  st.setProperty('--mg', margin() + 'px');
+  document.body.dataset.face = face();
+  document.body.classList.remove('mode-lettura', 'mode-rif', 'mode-studio');
+  document.body.classList.add('mode-' + mode());
+  document.body.classList.toggle('cont', cont());
+  document.body.classList.toggle('bars-off', barsOff && !sel.size);
+}
+
+/* ---------- Testo ---------- */
+/* Testo di un capitolo: cache → rete (se collegati) → testo importato o di prova. null se non c'è nulla. */
+async function loadText(b, c) {
+  let m = null;
+  try { m = await chapters.cached(b, c); } catch { m = null; }
+  if (!m && api.isConfigured() && navigator.onLine !== false) {
+    try { m = await chapters.fetchChapter(b, c); } catch { m = null; }
+  }
+  if (!m) {
+    m = {};
+    for (const [id, t] of Object.entries({...chapters.sampleText(), ...chapters.passages})) if (id.startsWith(b + '.' + c + '.')) m[id] = t;
+    if (!Object.keys(m).length) return null;
+  }
+  Object.assign(TEXT, m);
+  return m;
+}
+const numsOf = (b, c) => {
+  const pre = b + '.' + c + '.';
+  return Object.keys(TEXT).filter(k => k.startsWith(pre)).map(k => Number(k.slice(pre.length))).sort((x, y) => x - y);
+};
+
+/* Mappa dei versetti con meditazione del capitolo: n → [id] (un versetto può stare in più meditazioni) */
+function medIndex(b, c) {
+  const map = new Map(), pre = b + '.' + c + '.';
+  for (const id of notes.noteIds()) {
+    if (!id.startsWith(pre)) continue;
+    const [f, t] = notes.bounds(id);
+    for (let n = Math.max(1, f); n <= t; n++) { if (!map.has(n)) map.set(n, []); map.get(n).push(id); }
+  }
+  return map;
+}
+
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+const letterOf = i => (i < 26 ? LETTERS[i] : LETTERS[Math.floor(i / 26) - 1] + LETTERS[i % 26]);
+
+function verseEl(b, c, n, meds) {
+  const span = document.createElement('span');
+  span.dataset.n = String(n);
+  const num = document.createElement('sup');
+  num.className = 'vn';
+  num.textContent = String(n);
+  span.append(num);
+  for (const seg of parole.segments(verseTextOf(b, c, n))) {
+    if (typeof seg === 'string') { span.append(seg); continue; }
+    const w = document.createElement('span');
+    w.className = 'pw pw-' + seg.type;
+    w.dataset.type = seg.type;
+    w.textContent = seg.t;
+    span.append(w);
+  }
+  paintVerse(span, b, c, n, meds);
+  return span;
+}
+/* Classi del versetto: colore, selezione, segno di meditazione (il segno sta in CSS dove serve) */
+function paintVerse(span, b, c, n, meds) {
+  const rec = notes.record(idOf(b, c, n));
+  const cls = ['v'];
+  if (rec.color != null) cls.push('k' + rec.color);
+  if (selKey === b + '.' + c && sel.has(n)) cls.push('sel');
+  span.className = cls.join(' ');
+  const has = meds.has(n);
+  let mark = span.querySelector(':scope > .mn');
+  if (has && !mark) { mark = document.createElement('i'); mark.className = 'mn'; mark.setAttribute('aria-label', 'Meditazione'); span.prepend(mark); }
+  if (!has && mark) mark.remove();
+}
+
+function buildSection(b, c, nums) {
+  const sec = document.createElement('section');
+  sec.className = 'chap';
+  sec.dataset.b = String(b);
+  sec.dataset.c = String(c);
+  const head = document.createElement('header');
+  head.className = 'chap-head';
+  const bk = document.createElement('p');
+  bk.className = 'bk';
+  bk.textContent = names[b];
+  head.append(bk);
+  sec.append(head);
+  const p = document.createElement('p');
+  p.className = 'txt';
+  const cap = document.createElement('span');
+  cap.className = 'cap';
+  cap.style.color = bookStyle(b).c1;
+  cap.textContent = String(c);
+  p.append(cap);
+  const meds = medIndex(b, c);
+  for (const n of nums) { p.append(verseEl(b, c, n, meds), ' '); }
+  sec.append(p);
+  return sec;
+}
+/* Apici delle letterine (a, b, c…) sui versetti con riferimenti incrociati */
+async function decorateXref(sec) {
+  const b = +sec.dataset.b, c = +sec.dataset.c;
+  const nums = await xref.verseNumbersWithRefs(b, c);
+  let i = 0;
+  for (const span of sec.querySelectorAll('.v')) {
+    span.querySelector(':scope > .xr')?.remove();
+    const n = Number(span.dataset.n);
+    if (!nums.includes(n)) continue;
+    const s = document.createElement('sup');
+    s.className = 'xr';
+    s.dataset.letter = letterOf(i++);
+    s.textContent = s.dataset.letter;
+    span.append(s);
+  }
+}
+function unavailableSection(b, c) {
+  const sec = document.createElement('section');
+  sec.className = 'chap chap-missing';
+  sec.dataset.b = String(b); sec.dataset.c = String(c);
+  const head = document.createElement('header');
+  head.className = 'chap-head';
+  const bk = document.createElement('p');
+  bk.className = 'bk';
+  bk.textContent = names[b] + ' ' + c;
+  head.append(bk);
+  const p = document.createElement('p');
+  p.className = 'missing';
+  p.textContent = api.isConfigured() ? 'Questo capitolo non è raggiungibile adesso. Riprova quando hai la rete.' : 'Questo capitolo non è ancora sul dispositivo. Collega il tuo Google per leggere il testo completo.';
+  const btn = document.createElement('button');
+  btn.className = 'pill';
+  btn.textContent = 'Riprova';
+  btn.addEventListener('click', () => go(b, c, 1));
+  sec.append(head, p, btn);
+  return sec;
+}
+
+/* Monta un capitolo in fondo (append) o al posto di tutto (replace). Restituisce true se ha testo. */
+async function mount(b, c, token, append) {
+  const m = await loadText(b, c);
+  if (token !== navSeq) return false;
+  const sec = m ? buildSection(b, c, numsOf(b, c)) : unavailableSection(b, c);
+  if (append) $('text').append(sec); else $('text').replaceChildren(sec);
+  tail = {b, c, ok: Boolean(m)};
+  if (m) { decorateXref(sec); chapters.prefetchAround(b, c); }
+  return Boolean(m);
+}
+
+/* ---------- Navigazione ---------- */
+async function go(b, c, v = 1, {keepReturn = false} = {}) {
+  const token = ++navSeq;
+  S.b = b; S.c = c; S.v = v;
+  if (!keepReturn) hideBack();
+  clearSel();
+  $('text').replaceChildren();
+  const ok = await mount(b, c, token, false);
+  if (token !== navSeq) return;
+  if (ok) { notes.addRecent(b, c); remember(b, c); notes.markDay(); }
+  observeMore();
+  updateRef();
+  const target = v > 1 ? $('text').querySelector(`.v[data-n="${v}"]`) : null;
+  if (target) target.scrollIntoView({block: 'start'});
+  else window.scrollTo(0, 0);
+  lastY = window.scrollY;
+  savePos();
+}
+function observeMore() {
+  moreObs?.disconnect();
+  moreObs = new IntersectionObserver(() => maybeMore(), {rootMargin: '0px 0px 600px 0px'});
+  moreObs.observe($('more'));
+}
+let loadingMore = false;
+async function maybeMore() {
+  if (!cont() || loadingMore || !tail || !tail.ok) return;
+  const next = step(tail.b, tail.c, 1);
+  if (!next) return;
+  loadingMore = true;
+  const token = navSeq;
+  try { await mount(next[0], next[1], token, true); }
+  finally { loadingMore = false; }
+  if (token === navSeq && tail.ok && $('more').getBoundingClientRect().top < innerHeight + 300) maybeMore();
+}
+function turn(d) { const s = step(S.b, S.c, d); if (s) go(s[0], s[1], 1); }
+
+function updateRef() { $('ref-txt').textContent = names[S.b] + ' ' + S.c; }
+function remember(b, c) {
+  const list = store.getJson(K_HIST, [], 'array').filter(x => Array.isArray(x) && names[x[0]] && x[1] > 0 && !(x[0] === b && x[1] === c));
+  store.setJson(K_HIST, [[b, c], ...list].slice(0, 10));
+}
+
+/* Posizione di lettura: versetto in cima allo schermo */
+function topVerse() {
+  const probe = TOP_PAD;
+  let best = null;
+  for (const sp of $('text').querySelectorAll('.chap:not(.chap-missing) .v')) {
+    if (sp.getBoundingClientRect().top <= probe) best = sp; else break;
+  }
+  return best;
+}
+function savePos() { notes.setPos(S.b, S.c, S.v); }
+function trackScroll() {
+  cancelAnimationFrame(trackRaf);
+  trackRaf = requestAnimationFrame(() => {
+    const probe = TOP_PAD;
+    let sec = null;
+    for (const s of $('text').querySelectorAll('.chap')) { if (s.getBoundingClientRect().top <= probe + 20) sec = s; else break; }
+    if (sec) {
+      const b = +sec.dataset.b, c = +sec.dataset.c;
+      if (b !== S.b || c !== S.c) {
+        S.b = b; S.c = c; updateRef();
+        if (!sec.classList.contains('chap-missing') && !readSections.has(b + '.' + c)) { readSections.add(b + '.' + c); notes.markRead(b, c); notes.addRecent(b, c); remember(b, c); }
+      }
+    }
+    const v = topVerse();
+    if (v && sec && !sec.classList.contains('chap-missing')) S.v = Number(v.dataset.n);
+    clearTimeout(posTimer);
+    posTimer = setTimeout(savePos, 350);
+    if (cont()) maybeMore();
+  });
+}
+
+/* ---------- Barre ---------- */
+function setBars(show) {
+  if (show === !barsOff) return;
+  barsOff = !show;
+  document.body.classList.toggle('bars-off', barsOff && !sel.size);
+}
+function onScroll() {
+  const y = window.scrollY, d = y - lastY;
+  lastY = y;
+  if (Math.abs(d) > 6) { if (d > 0 && y > 80) setBars(false); else if (d < 0) setBars(true); }
+  trackScroll();
+}
+
+/* ---------- Selezione e barra azioni ---------- */
+const selArr = () => [...sel].sort((x, y) => x - y);
+const selBook = () => selKey ? selKey.split('.').map(Number) : null;
+function clearSel() {
+  if (!sel.size && !selKey) return;
+  sel = new Set(); selKey = null; expanded = false;
+  repaint(); renderActions();
+}
+function tapVerse(span) {
+  const sec = span.closest('.chap');
+  const key = sec.dataset.b + '.' + sec.dataset.c;
+  const n = Number(span.dataset.n);
+  if (selKey !== key) { sel = new Set(); selKey = key; }
+  if (sel.has(n)) sel.delete(n); else sel.add(n);
+  if (!sel.size) selKey = null;
+  repaint(); renderActions();
+}
+/* Ridisegna colore, selezione e segni di meditazione di tutti i capitoli montati */
+function repaint() {
+  for (const sec of $('text').querySelectorAll('.chap:not(.chap-missing)')) {
+    const b = +sec.dataset.b, c = +sec.dataset.c, meds = medIndex(b, c);
+    for (const sp of sec.querySelectorAll('.v')) paintVerse(sp, b, c, Number(sp.dataset.n), meds);
+  }
+  document.body.classList.toggle('bars-off', barsOff && !sel.size);
+}
+function selectedIds(b, c) { return selArr().map(n => idOf(b, c, n)); }
+
+const DOT_LABEL = i => colorNames[i] + ' · ' + notes.labels()[i];
+function buildDots() {
+  const box = $('dots');
+  box.replaceChildren();
+  for (let i = 0; i < 5; i++) {
+    const d = document.createElement('button');
+    d.className = 'dot k' + i;
+    d.dataset.i = String(i);
+    d.setAttribute('aria-label', DOT_LABEL(i));
+    d.addEventListener('click', () => applyColor(i));
+    box.append(d);
+  }
+}
+function allHave(pred) { const b = selBook(); return b && sel.size && selArr().every(n => pred(notes.record(idOf(b[0], b[1], n)))); }
+function applyColor(i) {
+  const b = selBook(); if (!b) return;
+  const same = allHave(r => r.color === i);
+  for (const id of selectedIds(b[0], b[1])) notes.saveNote(id, {color: same ? null : i}, true);
+  repaint(); renderActions();
+  toast(same ? 'Colore tolto' : 'Colore: ' + colorNames[i]);
+}
+function renderActions() {
+  const on = sel.size > 0;
+  $('actions').hidden = !on;
+  $('turn').hidden = on;
+  if (!on) { $('act-more').hidden = true; $('actions').classList.remove('open'); return; }
+  const b = selBook();
+  [...$('dots').children].forEach((d, i) => {
+    const active = allHave(r => r.color === i);
+    d.classList.toggle('on', Boolean(active));
+    d.setAttribute('aria-pressed', String(Boolean(active)));
+  });
+  const first = selArr()[0];
+  const bm = notes.isBm(b[0], b[1], first);
+  setIcon($('act-bm').querySelector('.ico'), bm ? 'bmOn' : 'bm');
+  $('act-bm').classList.toggle('on', bm);
+  if (expanded) renderMore();
+  if (!expanded) $('act-more').hidden = true;
+}
+function toggleExpand(force) {
+  expanded = force ?? !expanded;
+  $('actions').classList.toggle('open', expanded);
+  $('act-more').hidden = !expanded;
+  if (expanded) renderMore();
+  $('act-grab').setAttribute('aria-expanded', String(expanded));
+}
+function renderMore() {
+  const box = $('act-more');
+  box.replaceChildren();
+  const b = selBook(); if (!b) return;
+  const [bk, ch] = b, first = selArr()[0];
+  // colori con nome
+  for (let i = 0; i < 5; i++) {
+    const row = rowBtn();
+    row.classList.add('crow');
+    const dot = document.createElement('span'); dot.className = 'dot k' + i; dot.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('span'); name.className = 'grow'; name.textContent = colorNames[i];
+    const lab = document.createElement('span'); lab.className = 'dim'; lab.textContent = notes.labels()[i];
+    row.replaceChildren(dot, name, lab);
+    row.addEventListener('click', () => applyColor(i));
+    if (allHave(r => r.color === i)) row.classList.add('on');
+    box.append(row);
+  }
+  const rm = rowBtn();
+  rm.textContent = 'Rimuovi colore';
+  rm.addEventListener('click', () => { for (const id of selectedIds(bk, ch)) notes.saveNote(id, {color: null}, true); repaint(); renderActions(); toast('Colore tolto'); });
+  box.append(rm);
+  // meditazioni del versetto
+  const meds = (medIndex(bk, ch).get(first) || []);
+  const h1 = sub('Meditazioni del versetto');
+  box.append(h1);
+  if (!meds.length) box.append(sub('Nessuna ancora. Tocca «Meditazione» per scriverne una.', true));
+  for (const id of meds) {
+    const [f, t] = notes.bounds(id);
+    const r = rowBtn();
+    const txt = notes.record(id).note || '';
+    const head = document.createElement('span'); head.className = 'grow'; head.textContent = fmtRef({book: bk, ch, v1: f, v2: t});
+    const prev = document.createElement('span'); prev.className = 'prev'; prev.textContent = txt.length > 90 ? txt.slice(0, 90) + '…' : txt;
+    r.replaceChildren(head, prev);
+    r.addEventListener('click', () => openEditor({id, b: bk, c: ch, from: f, to: t}));
+    box.append(r);
+  }
+  // riferimenti incrociati
+  box.append(sub('Riferimenti incrociati'));
+  xref.refsOf(bk, ch, first).then(list => {
+    if (!expanded || !selBook() || selArr()[0] !== first) return;
+    if (!list.length) { box.append(sub('Nessun riferimento per questo versetto.', true)); return; }
+    for (const [tb, tc, tv, te] of list) {
+      const r = rowBtn();
+      const head = document.createElement('span'); head.className = 'grow';
+      head.textContent = fmtRef({book: tb, ch: tc, v1: tv, v2: te});
+      r.append(head);
+      r.addEventListener('click', () => goRef(tb, tc, tv));
+      box.append(r);
+    }
+  });
+}
+function rowBtn() { const b = document.createElement('button'); b.className = 'row'; return b; }
+function sub(t, quiet = false) { const p = document.createElement('p'); p.className = 'sub' + (quiet ? ' quiet' : ''); p.textContent = t; return p; }
+
+function copyText() {
+  const b = selBook(); if (!b) return '';
+  const ns = selArr();
+  const t = ns.map(n => verseTextOf(b[0], b[1], n)).filter(Boolean).join(' ');
+  return '«' + t + '»\n' + fmtRef({book: b[0], ch: b[1], v1: ns[0], v2: ns[ns.length - 1]}) + ' (Riveduta 2020)';
+}
+async function copyToClip(s) {
+  try { await navigator.clipboard.writeText(s); return true; }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = s; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove(); return ok;
+  }
+}
+function shareSel() {
+  const s = copyText();
+  if (!s) return;
+  if (navigator.share) navigator.share({text: s}).catch(() => {});
+  else copyToClip(s).then(ok => toast(ok ? 'Copiato' : 'Non riesco a copiare'));
+}
+function toggleBookmarks() {
+  const b = selBook(); if (!b) return;
+  const ns = selArr();
+  const want = !notes.isBm(b[0], b[1], ns[0]);
+  for (const n of ns) if (notes.isBm(b[0], b[1], n) !== want) notes.toggleBm(b[0], b[1], n);
+  renderActions();
+  toast(want ? 'Segnalibro aggiunto' : 'Segnalibro tolto');
+}
+
+/* ---------- Riferimenti incrociati ---------- */
+function goRef(tb, tc, tv) {
+  returnTo = {b: S.b, c: S.c, v: S.v};
+  toggleExpand(false);
+  go(tb, tc, tv, {keepReturn: true});
+  $('back').textContent = '';
+  const back = document.createElement('span'); back.textContent = 'Torna a ' + names[returnTo.b] + ' ' + returnTo.c;
+  $('back').append(back);
+  $('back').hidden = false;
+}
+function hideBack() { returnTo = null; $('back').hidden = true; }
+function openRefsSheet(span) {
+  const sec = span.closest('.chap'), b = +sec.dataset.b, c = +sec.dataset.c, n = Number(span.dataset.n);
+  openSheet({title: 'Riferimenti · ' + names[b] + ' ' + c + ',' + n, build: ({body}) => {
+    xref.refsOf(b, c, n).then(list => {
+      for (const [tb, tc, tv, te] of list) {
+        const r = rowBtn();
+        const head = document.createElement('span'); head.className = 'grow';
+        head.textContent = fmtRef({book: tb, ch: tc, v1: tv, v2: te});
+        r.append(head);
+        r.addEventListener('click', () => { closeSheet(true); goRef(tb, tc, tv); });
+        body.append(r);
+      }
+      const credit = sub('Riferimenti: OpenBible.info, Bible Cross References (CC BY 4.0).', true);
+      body.append(credit);
+    });
+  }});
+}
+
+/* ---------- Editor della meditazione ---------- */
+function refOfRange(b, c, f, t) { return fmtRef({book: b, ch: c, v1: f, v2: t}); }
+function openEditor({id = null, b, c, from, to}) {
+  edit = {id, b, c, from, to};
+  $('ed-ref').textContent = refOfRange(b, c, from, to);
+  $('ed-text').value = id ? (notes.record(id).note || '') : '';
+  $('ed-status').textContent = '';
+  $('editor').hidden = false;
+}
+function openEditorForSelection() {
+  const b = selBook(); if (!b) return;
+  const ns = selArr(), from = ns[0], to = ns[ns.length - 1];
+  const existing = (medIndex(b[0], b[1]).get(from) || []).find(id => { const [f, t] = notes.bounds(id); return f === from && t === to; });
+  openEditor({id: existing || null, b: b[0], c: b[1], from, to});
+}
+function onEditInput() {
+  if (!edit) return;
+  const value = $('ed-text').value;
+  if (!edit.id) {
+    if (!value) return;
+    edit.id = notes.newId(edit.b, edit.c, edit.from, edit.to);
+  }
+  const r = notes.saveNote(edit.id, {note: value}, true);
+  $('ed-status').textContent = r === 'ok' ? 'Salvato su questo dispositivo' : r === 'limit' ? 'Limite raggiunto (8 KB).' : 'Non riesco a salvare su questo dispositivo.';
+}
+function closeEditor() {
+  $('editor').hidden = true;
+  edit = null;
+  repaint(); renderActions();
+}
+
+/* ---------- Parole spiegate ---------- */
+function openWord(span) {
+  const word = span.textContent;
+  const hit = parole.segments(word).find(x => typeof x !== 'string');
+  if (!hit) return;
+  const card = parole.cardOf(hit.type, hit.entry);
+  openSheet({title: card.title || word, build: ({body}) => {
+    const kind = document.createElement('p'); kind.className = 'sub'; kind.textContent = parole.LABEL[hit.type]; body.append(kind);
+    for (const [k, v] of card.rows) {
+      const row = document.createElement('div'); row.className = 'card-row';
+      const a = document.createElement('p'); a.className = 'dim'; a.textContent = k;
+      const bb = document.createElement('p'); bb.textContent = v;
+      row.append(a, bb); body.append(row);
+    }
+  }});
+}
+
+/* ---------- Aspetto (foglio Aa) ---------- */
+function openAa() {
+  openSheet({title: 'Aspetto', build: ({body}) => {
+    const group = (label, control) => {
+      const g = document.createElement('div'); g.className = 'grp';
+      const l = document.createElement('p'); l.className = 'grp-l'; l.textContent = label;
+      g.append(l, control); body.append(g);
+    };
+    group('Carattere', segmented(FACES, face(), v => { store.set(K_FACE, v); applyLook(); }, 'Carattere'));
+    const range = document.createElement('input');
+    range.type = 'range'; range.min = '15'; range.max = '26'; range.step = '1'; range.value = String(size());
+    range.setAttribute('aria-label', 'Dimensione del testo');
+    range.addEventListener('input', () => { store.set(K_SIZE, range.value); applyLook(); });
+    const rw = document.createElement('div'); rw.className = 'range-row';
+    const small = document.createElement('span'); small.textContent = 'A'; small.className = 'dim small-a';
+    const big = document.createElement('span'); big.textContent = 'A'; big.className = 'big-a';
+    rw.append(small, range, big);
+    group('Dimensione', rw);
+    group('Interlinea', segmented(LEADS.map(([v, t]) => [v, t]), lead(), v => { store.set(K_LEAD, String(v)); applyLook(); }, 'Interlinea'));
+    group('Margini', segmented(MARGINS, margin(), v => { store.set(K_MARGIN, String(v)); applyLook(); }, 'Margini'));
+    group('Tema', segmented(THEMES, theme.currentTheme(), v => theme.setTheme(v), 'Tema'));
+    group('Modalità', segmented(MODES, mode(), v => { store.set(K_MODE, v); applyLook(); }, 'Modalità'));
+    group('Capitoli', segmented([['0', 'Separati'], ['1', 'Continui']], cont() ? '1' : '0', v => {
+      store.set(K_CONT, v);
+      go(S.b, S.c, S.v);
+    }, 'Capitoli'));
+    const wrap = document.createElement('div'); wrap.className = 'grp';
+    const wl = document.createElement('p'); wl.className = 'grp-l'; wl.textContent = 'Parole spiegate';
+    wrap.append(wl);
+    for (const t of parole.TYPES) {
+      const row = document.createElement('button');
+      row.className = 'row sw'; row.setAttribute('role', 'switch');
+      const on = parole.isOn(t);
+      row.setAttribute('aria-checked', String(on));
+      const name = document.createElement('span'); name.className = 'grow'; name.textContent = parole.LABEL[t];
+      const knob = document.createElement('span'); knob.className = 'knob';
+      row.append(name, knob);
+      row.addEventListener('click', async () => {
+        const next = !parole.isOn(t);
+        parole.setOn(t, next);
+        row.setAttribute('aria-checked', String(next));
+        if (next) await parole.ensure();
+        parole.reset();
+        redraw();
+      });
+      wrap.append(row);
+    }
+    body.append(wrap);
+    const credit = document.createElement('p'); credit.className = 'credits';
+    credit.textContent = 'Testo: Riveduta 2020 © ADI-Media, da LaParola.net. Riferimenti: OpenBible.info (CC BY 4.0). Luoghi: OpenBible.info, Bible Geocoding Data.';
+    body.append(credit);
+  }});
+}
+/* Ricostruisce il testo montato senza perdere il versetto in cima */
+function redraw() {
+  const top = topVerse();
+  const keep = top ? Number(top.dataset.n) : S.v;
+  const secs = [...$('text').querySelectorAll('.chap')];
+  const frag = document.createDocumentFragment();
+  for (const s of secs) {
+    if (s.classList.contains('chap-missing')) { frag.append(s); continue; }
+    const b = +s.dataset.b, c = +s.dataset.c;
+    const ns = buildSection(b, c, numsOf(b, c));
+    frag.append(ns);
+    decorateXref(ns);
+  }
+  $('text').replaceChildren(frag);
+  const target = $('text').querySelector(`.chap .v[data-n="${keep}"]`);
+  if (target) target.scrollIntoView({block: 'start'});
+  applyLook();
+}
+
+/* ---------- Cronologia e capitolo ---------- */
+function openHistory() {
+  const list = store.getJson(K_HIST, [], 'array').filter(x => Array.isArray(x) && names[x[0]]);
+  openSheet({title: 'Cronologia', build: ({body}) => {
+    if (!list.length) body.append(sub('Nessuna lettura recente.', true));
+    for (const [b, c] of list) {
+      const r = rowBtn();
+      const span = document.createElement('span'); span.className = 'grow'; span.textContent = names[b] + ' ' + c;
+      r.append(span);
+      r.addEventListener('click', () => { closeSheet(true); go(b, c, 1); });
+      body.append(r);
+    }
+  }});
+}
+function openPicker() {
+  openSheet({title: 'Scegli capitolo', dir: 'top', build: ({body, head}) => {
+    const showBooks = () => {
+      head.querySelector('h2').textContent = 'Scegli libro';
+      body.replaceChildren();
+      names.forEach((nm, b) => {
+        const r = rowBtn();
+        const t = document.createElement('span'); t.className = 'grow'; t.textContent = nm;
+        const k = document.createElement('span'); k.className = 'dim'; k.textContent = String(counts[b]);
+        r.append(t, k);
+        r.addEventListener('click', () => showChapters(b));
+        if (b === S.b) r.classList.add('on');
+        body.append(r);
+      });
+    };
+    const showChapters = b => {
+      head.querySelector('h2').textContent = names[b];
+      body.replaceChildren();
+      const back = rowBtn(); back.classList.add('back-row');
+      const bt = document.createElement('span'); bt.textContent = 'Libri'; back.append(bt);
+      back.addEventListener('click', showBooks);
+      body.append(back);
+      const grid = document.createElement('div'); grid.className = 'chips';
+      for (let c = 1; c <= counts[b]; c++) {
+        const chip = document.createElement('button'); chip.className = 'chip'; chip.textContent = String(c);
+        if (b === S.b && c === S.c) chip.setAttribute('aria-current', 'true');
+        chip.addEventListener('click', () => { closeSheet(true); go(b, c, 1); });
+        grid.append(chip);
+      }
+      body.append(grid);
+    };
+    showBooks();
+    if (S.b !== undefined) setTimeout(() => body.querySelector('.row.on')?.scrollIntoView({block: 'center'}), 0);
+  }});
+}
+
+/* ---------- Collegamenti dei pulsanti ---------- */
+function bind() {
+  $('ref').addEventListener('click', openPicker);
+  $('btn-aa').addEventListener('click', openAa);
+  $('btn-hist').addEventListener('click', openHistory);
+  $('btn-prev').addEventListener('click', () => turn(-1));
+  $('btn-next').addEventListener('click', () => turn(1));
+  $('back').addEventListener('click', () => { if (returnTo) { const r = returnTo; hideBack(); go(r.b, r.c, r.v); } });
+
+  $('text').addEventListener('click', e => {
+    const t = e.target;
+    const word = t.closest('.pw');
+    if (word && mode() === 'studio') { openWord(word); return; }
+    const xr = t.closest('.xr');
+    if (xr) { const sp = xr.closest('.v'); if (sp) { openRefsSheet(sp); return; } }
+    const mark = t.closest('.mn');
+    if (mark && mode() === 'studio') {
+      // il segno a margine apre le meditazioni di quel versetto
+      const sp = mark.closest('.v'), sec = sp.closest('.chap');
+      sel = new Set([Number(sp.dataset.n)]); selKey = sec.dataset.b + '.' + sec.dataset.c;
+      repaint(); renderActions(); toggleExpand(true);
+      return;
+    }
+    const sp = t.closest('.v');
+    if (sp) { tapVerse(sp); return; }
+    if (sel.size) { clearSel(); return; }
+    setBars(barsOff);
+  });
+
+  // selezione: barra azioni
+  $('act-med').addEventListener('click', openEditorForSelection);
+  $('act-bm').addEventListener('click', toggleBookmarks);
+  $('act-copy').addEventListener('click', () => copyToClip(copyText()).then(ok => toast(ok ? 'Copiato' : 'Non riesco a copiare')));
+  $('act-share').addEventListener('click', shareSel);
+
+  // maniglia: tocco espande, trascinamento su espande, trascinamento giù chiude
+  const grab = $('act-grab');
+  let y0 = null;
+  grab.addEventListener('pointerdown', e => { y0 = e.clientY; grab.setPointerCapture(e.pointerId); });
+  grab.addEventListener('pointerup', e => {
+    if (y0 === null) return;
+    const dy = e.clientY - y0; y0 = null;
+    if (dy < -24) toggleExpand(true);
+    else if (dy > 24) { if (expanded) toggleExpand(false); else clearSel(); }
+    else toggleExpand();
+  });
+  grab.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleExpand(); } });
+
+  $('ed-text').addEventListener('input', onEditInput);
+  $('ed-done').addEventListener('click', closeEditor);
+  window.addEventListener('scroll', onScroll, {passive: true});
+  on('notes:changed', () => { if (!$('editor').hidden) return; repaint(); renderActions(); });
+  on('data:changed', () => { repaint(); renderActions(); });
+  on('theme:changed', () => applyLook());
+}
+
+/* ---------- Avvio ---------- */
+async function start() {
+  theme.initTheme();
+  accent.initAccent();
+  api.consumeSetupHash();
+  chapters.loadPassages();
+  sync.init();
+  setIcon($('btn-hist'), 'clock');
+  document.querySelectorAll('[data-ico]').forEach(n => setIcon(n, n.dataset.ico));
+  buildDots();
+  bind();
+  applyLook();
+  await parole.ensure();
+  const [b, c, v] = notes.pos();
+  S.b = b; S.c = c; S.v = v;
+  await go(b, c, v);
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* senza service worker si legge lo stesso */ });
+  }
+}
+start();

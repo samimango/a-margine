@@ -1,0 +1,174 @@
+"""Bibbia Studio (v2, cartella /v2/): il lettore. Stesso servizio e stessi dati dell'app «A margine», quindi i test verificano anche che i dati scritti dalla v2 li legga la vecchia app e viceversa."""
+import harness
+from harness import test, check, eq, ls, lsj, shot, tab, open_ref, DESK, PHONE
+
+# La v2 sta nella cartella /v2/ della copia: il servidore di test serve index.html per le cartelle
+_orig_make_handler = harness.make_handler
+def _make_handler(srv):
+    inner = _orig_make_handler(srv)
+    def handler(route, req):
+        base = req.url.split('?')[0].split('#')[0]
+        if base.startswith('http://localhost/v2') and (base.endswith('/') or base.endswith('/v2')):
+            return route.fulfill(status=200, content_type='text/html; charset=utf-8', body=(harness.ROOT / 'v2' / 'index.html').read_bytes(), headers={'Cache-Control': 'no-store'})
+        return inner(route, req)
+    return handler
+harness.make_handler = _make_handler
+
+
+def v2(env, dev, storage=None, **kw):
+    return env.new(dev, storage=storage, url='/v2/', wait='#text .v', **kw)
+
+def tap_verse(pg, n):
+    """Tocco al centro del primo rettangolo del versetto n (i versetti vanno a capo)"""
+    pg.evaluate('n=>document.querySelector(`.v[data-n="${n}"]`).scrollIntoView({block:"center"})', n)
+    pg.wait_for_timeout(120)
+    x, y = pg.evaluate('n=>{const b=document.querySelector(`.v[data-n="${n}"]`).getClientRects()[0];return [b.left+Math.min(b.width/2,40),b.top+b.height/2]}', n)
+    pg.mouse.click(x, y); pg.wait_for_timeout(150)
+
+def selected(pg): return pg.evaluate('[...document.querySelectorAll(".v.sel")].map(e=>Number(e.dataset.n))')
+def ref(pg): return pg.inner_text('#ref-txt')
+def keys(pg, prefix): return pg.evaluate('p=>Object.keys(localStorage).filter(k=>k.startsWith(p))', prefix)
+
+
+@test()
+def test_v2_lettura_base(env, dev):
+    pg = v2(env, dev)
+    eq(ref(pg), 'Giovanni 1', 'riferimento di partenza')
+    check(pg.evaluate('document.querySelectorAll("#text .v").length') >= 2, 'versetti resi')
+    check(pg.evaluate('!!document.querySelector("#text .chap-head .bk") && !!document.querySelector("#text .cap")'), 'intestazione del capitolo e capolettera')
+    check(pg.evaluate('getComputedStyle(document.querySelector("#text .txt")).fontFamily').lower().find('iowan') >= 0, 'carattere del testo')
+    shot(pg, 'v2-lettura')
+
+
+@test()
+def test_v2_colore_meditazione_segnalibro_e_vecchia_app(env, dev):
+    pg = v2(env, dev)
+    tap_verse(pg, 1); tap_verse(pg, 2)
+    eq(selected(pg), [1, 2], 'due versetti selezionati')
+    check(pg.is_visible('#actions'), 'barra azioni visibile')
+    pg.click('#dots .dot.k1')                                  # colore 2 («Blu»)
+    pg.wait_for_timeout(150)
+    eq(lsj(pg, 'margine.nota.42.1.1', {}).get('color'), 1, 'colore salvato con la chiave della vecchia app')
+    eq(lsj(pg, 'margine.nota.42.1.2', {}).get('color'), 1, 'colore del secondo versetto')
+    # meditazione sul selezionato
+    pg.click('#act-med'); pg.wait_for_selector('#editor:not([hidden])')
+    pg.fill('#ed-text', 'Meditazione scritta dalla v2')
+    pg.wait_for_timeout(120)
+    pg.click('#ed-done'); pg.wait_for_timeout(120)
+    med = keys(pg, 'margine.nota.42.1.1.2.')
+    check(len(med) == 1, 'meditazione salvata con la chiave di sempre: ' + str(med))
+    eq(lsj(pg, med[0]).get('note'), 'Meditazione scritta dalla v2', 'testo della meditazione')
+    # segnalibro su due versetti
+    pg.click('#act-bm'); pg.wait_for_timeout(120)
+    bm = lsj(pg, 'margine.bm', [])
+    check(any(m[:3] == [42, 1, 1] for m in bm) and any(m[:3] == [42, 1, 2] for m in bm), 'segnalibri salvati: ' + str(bm))
+    shot(pg, 'v2-azioni')
+    # la vecchia app legge gli stessi dati
+    pg.goto('http://localhost/'); pg.wait_for_selector('#greet'); pg.wait_for_timeout(400)
+    open_ref(pg, 42, 1, 1)                                   # la vecchia app: lettore di Giovanni 1
+    eq(pg.evaluate('document.getElementById("v1")?.dataset.c'), '2', 'la vecchia app mostra il colore')
+    old = pg.evaluate('''async()=>{const n=await import('/js/core/notes.js'); return {notes:n.noteIds(), bm:n.bookmarks().map(m=>m.slice(0,3).join('.')), col:n.record('42.1.1').color}}''')
+    check(any(x.startswith('42.1.1.2.') for x in old['notes']), 'la vecchia app vede la meditazione: ' + str(old))
+    check('42.1.1' in old['bm'], 'la vecchia app vede il segnalibro')
+    eq(old['col'], 1, 'colore letto dalla vecchia app')
+
+
+@test()
+def test_v2_dati_della_vecchia_app(env, dev):
+    """Dati scritti dalla vecchia app (chiavi margine.*): la v2 li mostra"""
+    storage = {'margine.nota.42.1.3': '{"color":3,"t":1}', 'margine.nota.42.1.4.4.aaaa-1': '{"note":"Nota vecchia"}',
+               'margine.bm': '[[42,1,5,1700000000000]]', 'margine.pos': '[42,1,3]'}
+    pg = v2(env, dev, storage=storage)
+    eq(pg.evaluate('document.querySelector(".v[data-n=\\"3\\"]").classList.contains("k3")'), True, 'colore della vecchia app')
+    tap_verse(pg, 4)
+    pg.click('#actions .grab-btn'); pg.wait_for_timeout(120)
+    check(pg.is_visible('#act-more'), 'pannello espanso')
+    check('Nota vecchia' in pg.inner_text('#act-more'), 'meditazione della vecchia app nel pannello')
+
+
+@test()
+def test_v2_selezione_non_contigua_e_chiusura(env, dev):
+    pg = v2(env, dev)
+    tap_verse(pg, 2); tap_verse(pg, 5)
+    eq(selected(pg), [2, 5], 'selezione non contigua')
+    tap_verse(pg, 2)
+    eq(selected(pg), [5], 'un tocco tolge il versetto')
+    pg.click('#text .chap-head'); pg.wait_for_timeout(150)     # tocco sul testo fuori dai versetti: chiude la barra
+    eq(selected(pg), [], 'tocco fuori chiude la selezione')
+    check(not pg.is_visible('#actions'), 'barra azioni nascosta')
+
+
+@test()
+def test_v2_aspetto_tema_modalita(env, dev):
+    pg = v2(env, dev)
+    pg.click('#btn-aa'); pg.wait_for_timeout(260)
+    pg.click('.panel .seg button:has-text("Seppia")'); pg.wait_for_timeout(100)
+    eq(pg.evaluate('document.documentElement.dataset.theme'), 'paper', 'tema seppia')
+    eq(ls(pg, 'margine.theme'), 'paper', 'tema salvato nella chiave condivisa')
+    pg.click('.panel .seg button:has-text("Scuro")'); pg.wait_for_timeout(60)
+    eq(ls(pg, 'margine.theme'), 'dark', 'tema scuro')
+    pg.click('.panel .seg button:has-text("Studio")'); pg.wait_for_timeout(60)
+    check(pg.evaluate('document.body.classList.contains("mode-studio")'), 'modalità studio')
+    eq(ls(pg, 'margine.v2.mode'), 'studio', 'modalità salvata')
+    shot(pg, 'v2-aa')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(260)
+    check(pg.evaluate('document.getElementById("sheet").hidden'), 'foglio chiuso con Esc')
+
+
+@test()
+def test_v2_barre_allo_scorrimento(env, dev):
+    pg = v2(env, dev, storage={'margine.pos': '[18,119,1]'})   # Salmo 119: 176 versetti
+    pg.wait_for_timeout(300)
+    pg.evaluate('window.scrollTo(0, 900)'); pg.wait_for_timeout(350)
+    check(pg.evaluate('document.body.classList.contains("bars-off")'), 'barre nascoste scorrendo in basso')
+    pg.evaluate('window.scrollBy(0, -300)'); pg.wait_for_timeout(350)
+    check(not pg.evaluate('document.body.classList.contains("bars-off")'), 'barre tornano scorrendo in alto')
+
+
+@test()
+def test_v2_capitoli_continui(env, dev):
+    pg = v2(env, dev, storage={'margine.v2.cont': '1', 'margine.pos': '[42,1,1]'})
+    check(pg.evaluate('document.querySelectorAll(".chap").length') >= 1, 'parte con il capitolo di partenza')
+    pg.evaluate('window.scrollTo(0, document.body.scrollHeight)'); pg.wait_for_timeout(900)
+    cs = pg.evaluate('[...document.querySelectorAll(".chap")].map(s=>s.dataset.c)')
+    eq(cs[:2], ['1', '2'], 'il capitolo seguente è stato aggiunto sotto con la sua intestazione')
+
+
+@test()
+def test_v2_ripristino_posizione(env, dev):
+    pg = v2(env, dev, storage={'margine.pos': '[39,2,15]'})
+    eq(ref(pg), 'Matteo 2', 'ripristina il capitolo')
+    top = pg.evaluate('document.querySelector(".v[data-n=\\"15\\"]").getBoundingClientRect().top')
+    check(-20 < top < 260, 'il versetto 15 è in vista: ' + str(top))
+
+
+@test()
+def test_v2_riferimenti_e_torna(env, dev):
+    pg = v2(env, dev, storage={'margine.v2.mode': 'rif', 'margine.pos': '[42,1,1]'})
+    pg.wait_for_selector('#text .xr', timeout=8000)
+    pg.click('#text .xr'); pg.wait_for_selector('.panel .row', timeout=5000)
+    pg.click('.panel .row >> nth=0'); pg.wait_for_timeout(500)
+    check(pg.is_visible('#back'), 'pulsante Torna visibile')
+    check(ref(pg) != 'Giovanni 1', 'siamo andati al riferimento: ' + ref(pg))
+    pg.click('#back'); pg.wait_for_timeout(500)
+    eq(ref(pg), 'Giovanni 1', 'Torna riporta al punto di partenza')
+
+
+@test()
+def test_v2_parole_luoghi(env, dev):
+    pg = v2(env, dev, storage={'margine.parole.luoghi': '1'})
+    pg.wait_for_timeout(200)
+    got = pg.evaluate('''async()=>{const p=await import('/v2/parole.js'); await p.ensure(); return p.segments('Andò a Gerusalemme.').map(x=>typeof x==='string'?x:x.type)}''')
+    check('luoghi' in got, 'Gerusalemme riconosciuta come luogo: ' + str(got))
+
+
+@test()
+def test_v2_editor_salva_e_riapre(env, dev):
+    pg = v2(env, dev)
+    tap_verse(pg, 6)
+    pg.click('#act-med'); pg.wait_for_selector('#editor:not([hidden])')
+    pg.fill('#ed-text', 'Prima versione'); pg.wait_for_timeout(100)
+    pg.click('#ed-done'); pg.wait_for_timeout(120)
+    pg.click('#act-med'); pg.wait_for_selector('#editor:not([hidden])')
+    eq(pg.input_value('#ed-text'), 'Prima versione', 'la meditazione si riapre col testo salvato')
+    pg.click('#ed-done')
