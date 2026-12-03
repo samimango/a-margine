@@ -11,26 +11,44 @@
 <title>Bibbia Studio</title>
 <link rel="stylesheet" href="app.css">
 </head>
-<body class="mode-lettura" data-face="iowan">
+<body class="mode-lettura" data-face="iowan" data-sec="bibbia">
 <header class="bar bar-top" id="bar-top">
-  <button class="ic" id="btn-hist" aria-label="Cronologia"></button>
-  <button class="ref" id="ref" aria-label="Scegli libro e capitolo"><span id="ref-txt">Giovanni 1</span><span class="chev" aria-hidden="true"></span></button>
-  <button class="aa" id="btn-aa" aria-label="Aspetto della lettura">Aa</button>
+  <div class="bar-in">
+    <button class="ic" id="btn-hist" aria-label="Cronologia"></button>
+    <button class="ref" id="ref" aria-label="Scegli libro e capitolo"><span id="ref-txt">Giovanni 1</span><span class="chev" aria-hidden="true"></span></button>
+    <button class="aa" id="btn-aa" aria-label="Aspetto della lettura">Aa</button>
+  </div>
 </header>
 <main id="reader">
+  <button class="conn" id="conn" hidden><span>Non collegato a Google</span><span class="conn-sep" aria-hidden="true">·</span><span class="conn-go">Collega</span></button>
   <div id="text" aria-live="off"></div>
   <div id="more" class="more"></div>
 </main>
-<nav class="bar bar-bottom turn" id="turn" aria-label="Capitoli">
-  <button id="btn-prev" aria-label="Capitolo precedente"><span class="chev l" aria-hidden="true"></span>Precedente</button>
-  <button id="btn-next" aria-label="Capitolo successivo">Successivo<span class="chev" aria-hidden="true"></span></button>
+<nav class="turn" id="turn" aria-label="Capitoli">
+  <div class="turn-in">
+    <button id="btn-prev" aria-label="Capitolo precedente"><span class="chev l" aria-hidden="true"></span><span class="tl">Precedente</span></button>
+    <button id="btn-next" aria-label="Capitolo successivo"><span class="tl">Successivo</span><span class="chev" aria-hidden="true"></span></button>
+  </div>
+</nav>
+<section class="pane" id="pane" hidden aria-live="polite">
+  <h1 id="pane-title"></h1>
+  <p class="pane-note" id="pane-note"></p>
+  <a class="pill pane-open" id="pane-open" href="../" hidden>Apri nella versione attuale</a>
+</section>
+<nav class="tabs" id="tabs" aria-label="Sezioni">
+  <p class="brand" aria-hidden="true">Bibbia Studio</p>
+  <button data-sec="home"><span class="ti" data-ico="home"></span><span class="tl">Home</span></button>
+  <button data-sec="bibbia" aria-current="page"><span class="ti" data-ico="book"></span><span class="tl">Bibbia</span></button>
+  <button data-sec="cerca"><span class="ti" data-ico="search"></span><span class="tl">Cerca</span></button>
+  <button data-sec="quaderno"><span class="ti" data-ico="notebook"></span><span class="tl">Quaderno</span></button>
+  <button data-sec="studio"><span class="ti" data-ico="studio"></span><span class="tl">Studio</span></button>
 </nav>
 <button class="back" id="back" hidden></button>
 <section class="actions" id="actions" aria-label="Azioni sul versetto" hidden>
   <button class="grab-btn" id="act-grab" aria-label="Espandi"><span class="grab"></span></button>
+  <div class="dots" id="dots" aria-label="Colori"></div>
   <div class="act-row">
-    <div class="dots" id="dots"></div>
-    <button class="act" id="act-med"><span class="ico" data-ico="pen"></span><span>Meditazione</span></button>
+    <button class="act" id="act-med"><span class="ico" data-ico="pen"></span><span>Nota</span></button>
     <button class="act" id="act-bm"><span class="ico" data-ico="bm"></span><span>Segnalibro</span></button>
     <button class="act" id="act-copy"><span class="ico" data-ico="copy"></span><span>Copia</span></button>
     <button class="act" id="act-share"><span class="ico" data-ico="share"></span><span>Condividi</span></button>

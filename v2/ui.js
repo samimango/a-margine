@@ -12,13 +12,17 @@ export const ICONS = {
   right: '<path d="M9.5 6l6 6-6 6"/>',
   back: '<path d="M14.5 6l-6 6 6 6"/>',
   x: '<path d="M7 7l10 10M17 7L7 17"/>',
+  home: '<path d="M4 11l8-6.5 8 6.5"/><path d="M6.5 9.8V19.5h11V9.8"/><path d="M10 19.5v-4.6h4v4.6"/>',
+  book: '<path d="M12 6.2C10.4 5 8.2 4.5 5 4.6v13.9c3.2-.1 5.4.4 7 1.6 1.6-1.2 3.8-1.7 7-1.6V4.6c-3.2-.1-5.4.4-7 1.6z"/><path d="M12 6.2v13.9"/>',
+  search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6L20 20"/>',
+  notebook: '<rect x="5.5" y="3.5" width="13" height="17" rx="2"/><path d="M9 8.5h6M9 12h6M9 15.5h4"/>',
+  studio: '<path d="M12 4.5l8 4-8 4-8-4z"/><path d="M4 12.5l8 4 8-4"/><path d="M4 16.5l8 4 8-4"/>',
 };
-const SIZE = 18;
-export const icon = name => `<svg class="svg" viewBox="0 0 24 24" width="${SIZE}" height="${SIZE}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+export const icon = (name, size = 18) => `<svg class="svg" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 /* Inserisce un'icona in un elemento senza innerHTML con testo utente (l'SVG è una costante interna) */
-export function setIcon(node, name) {
+export function setIcon(node, name, size) {
   const t = document.createElement('template');
-  t.innerHTML = icon(name);
+  t.innerHTML = icon(name, size);
   node.replaceChildren(t.content.firstChild);
 }
 
@@ -73,7 +77,9 @@ export function closeSheet(silent = false) {
   clearTimeout(closeTimer);
   const cb = onCloseFn; onCloseFn = null;
   if (!silent && cb) cb();
-  closeTimer = setTimeout(() => { root.hidden = true; root.replaceChildren(); }, silent ? 0 : 200);
+  // chiusura silenziosa (anche per aprire subito un altro foglio): immediata, senza timer che rischi di nascondere il nuovo
+  if (silent) { root.hidden = true; root.replaceChildren(); return; }
+  closeTimer = setTimeout(() => { root.hidden = true; root.replaceChildren(); }, 200);
 }
 export const sheetOpen = () => !sheetEl().hidden;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });

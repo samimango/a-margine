@@ -1,6 +1,7 @@
 """Bibbia Studio (v2, cartella /v2/): il lettore. Stesso servizio e stessi dati dell'app «A margine», quindi i test verificano anche che i dati scritti dalla v2 li legga la vecchia app e viceversa."""
 import harness
-from harness import test, check, eq, ls, lsj, shot, tab, open_ref, DESK, PHONE
+from urllib.parse import quote
+from harness import test, check, eq, ls, lsj, shot, tab, open_ref, DESK, PHONE, GAS_URL, KEY
 
 # La v2 sta nella cartella /v2/ della copia: il servidore di test serve index.html per le cartelle
 _orig_make_handler = harness.make_handler
@@ -172,3 +173,141 @@ def test_v2_editor_salva_e_riapre(env, dev):
     pg.click('#act-med'); pg.wait_for_selector('#editor:not([hidden])')
     eq(pg.input_value('#ed-text'), 'Prima versione', 'la meditazione si riapre col testo salvato')
     pg.click('#ed-done')
+
+
+# ---- Collegamento a Google (come l'app «A margine») ----
+OLD_LINK = 'https://samimango.github.io/a-margine/#setup=' + quote(GAS_URL + '|' + KEY)
+
+@test()
+def test_v2_collega_da_link_setup(env, dev):
+    """Link «#setup=» della vecchia app: salvato, indirizzo ripulito, capitolo dal servizio"""
+    pg = env.new(dev, configured=False, url='/v2/' + OLD_LINK[OLD_LINK.index('#'):], wait='#text .v')
+    check(ls(pg, 'margine.api') is not None, 'configurazione salvata dal link')
+    eq(lsj(pg, 'margine.api', {}).get('key'), KEY, 'chiave salvata come nella vecchia app')
+    eq(pg.evaluate('location.hash'), '', 'l’indirizzo è ripulito')
+    check(pg.is_hidden('#conn'), 'la riga «Non collegato» non c’è più')
+    check(len(pg.srv.chapters()) >= 1, 'il capitolo è stato letto dal servizio')
+
+
+@test()
+def test_v2_collega_incolla_link(env, dev):
+    pg = env.new(dev, configured=False, url='/v2/', wait='#text .v')
+    check(pg.is_visible('#conn'), 'riga «Non collegato a Google» in cima')
+    pg.click('#conn'); pg.wait_for_selector('.panel input[aria-label="Link di collegamento"]')
+    pg.fill('.panel input[aria-label="Link di collegamento"]', OLD_LINK)
+    pg.click('.panel button:has-text("Collega")')
+    pg.wait_for_selector('#conn', state='hidden', timeout=8000)
+    eq(lsj(pg, 'margine.api', {}).get('url'), GAS_URL, 'indirizzo salvato')
+    pg.wait_for_timeout(300)
+    check(pg.evaluate('document.getElementById("sheet").hidden'), 'foglio chiuso dopo il collegamento')
+    check(KEY not in pg.evaluate('document.body.innerText'), 'la chiave non compare sullo schermo')
+    check(len(pg.srv.chapters()) >= 1, 'capitolo ricaricato dal servizio')
+
+
+@test()
+def test_v2_collega_campi_separati_e_chiave_errata(env, dev):
+    pg = env.new(dev, configured=False, url='/v2/', wait='#text .v')
+    pg.click('#conn'); pg.wait_for_selector('.panel input[aria-label="Chiave"]')
+    pg.fill('.panel input[aria-label="Indirizzo del Web App"]', GAS_URL)
+    pg.fill('.panel input[aria-label="Chiave"]', 'chiave-sbagliata-000')
+    pg.click('.panel button:has-text("Collega")')
+    pg.wait_for_selector('.panel [role=status]:has-text("La chiave non è accettata")', timeout=8000)
+    check(not ls(pg, 'margine.api'), 'con la chiave sbagliata non si salva')
+    check(pg.is_visible('#conn'), 'resta non collegato')
+    pg.fill('.panel input[aria-label="Chiave"]', KEY)
+    pg.click('.panel button:has-text("Collega")')
+    pg.wait_for_selector('#conn', state='hidden', timeout=8000)
+    eq(lsj(pg, 'margine.api', {}).get('key'), KEY, 'con la chiave giusta si salva')
+
+
+@test()
+def test_v2_collega_link_non_valido(env, dev):
+    pg = env.new(dev, configured=False, url='/v2/', wait='#text .v')
+    pg.click('#conn'); pg.wait_for_selector('.panel input[aria-label="Link di collegamento"]')
+    pg.fill('.panel input[aria-label="Link di collegamento"]', 'https://example.com/pagina')
+    pg.click('.panel button:has-text("Collega")')
+    pg.wait_for_selector('.panel [role=status]:has-text("Il link non sembra valido")', timeout=3000)
+    check(not ls(pg, 'margine.api'), 'nulla salvato')
+
+
+@test()
+def test_v2_account_google_nel_foglio_aa(env, dev):
+    pg = env.new(dev, configured=False, url='/v2/', wait='#text .v')
+    pg.click('#btn-aa'); pg.wait_for_timeout(260)
+    pg.click('.panel .row:has-text("Account Google")'); pg.wait_for_timeout(260)
+    eq(pg.inner_text('#sheet .sheet-head h2'), 'Collega Google', 'dal foglio Aa si apre «Collega Google»')
+    pg.keyboard.press('Escape')
+
+
+# ---- Barra delle sezioni ----
+@test()
+def test_v2_barra_sezioni(env, dev):
+    pg = v2(env, dev)
+    eq(pg.evaluate('document.querySelectorAll("#tabs [data-sec]").length'), 5, 'cinque sezioni')
+    eq(pg.evaluate('[...document.querySelectorAll("#tabs .tl")].map(e=>e.textContent)'), ['Home', 'Bibbia', 'Cerca', 'Quaderno', 'Studio'], 'etichette')
+    eq(pg.evaluate('document.querySelector("#tabs [aria-current]").dataset.sec'), 'bibbia', 'Bibbia attiva')
+    eq(pg.evaluate('getComputedStyle(document.querySelector("#tabs .ti svg")).width'), '24px' if dev == 'phone' else '22px', 'icone di linea')
+    check(pg.is_visible('#tabs') and pg.is_visible('#reader'), 'lettore con barra visibile')
+    pg.click('#tabs [data-sec="quaderno"]'); pg.wait_for_timeout(120)
+    eq(pg.inner_text('#pane-title'), 'Quaderno', 'titolo grande della sezione')
+    check('In costruzione — arriva nella fase 3' in pg.inner_text('#pane-note'), 'riga «In costruzione»')
+    check(pg.is_visible('#pane-open') and pg.get_attribute('#pane-open', 'href').endswith('../'), 'apre la vecchia app')
+    check(pg.is_hidden('#reader') and pg.is_hidden('#turn'), 'il lettore non si vede')
+    eq(pg.evaluate('document.querySelector("#tabs [aria-current]").dataset.sec'), 'quaderno', 'voce attiva')
+    pg.click('#tabs [data-sec="bibbia"]'); pg.wait_for_timeout(120)
+    eq(ref(pg), 'Giovanni 1', 'tornando in Bibbia si riapre il lettore')
+    check(pg.is_visible('#reader') and pg.is_hidden('#pane'), 'lettore visibile')
+
+
+@test()
+def test_v2_barra_sezioni_si_nasconde(env, dev):
+    pg = v2(env, dev, storage={'margine.pos': '[18,119,1]'})
+    pg.wait_for_timeout(300)
+    pg.evaluate('window.scrollTo(0, 900)'); pg.wait_for_timeout(350)
+    if dev == 'phone':
+        check(pg.evaluate('document.body.classList.contains("bars-off")'), 'telefono: barre nascoste')
+        check(pg.evaluate('getComputedStyle(document.getElementById("tabs")).transform') != 'none', 'telefono: barra sezioni nascosta')
+        pg.evaluate('window.scrollBy(0, -300)'); pg.wait_for_timeout(350)
+        eq(pg.evaluate('getComputedStyle(document.getElementById("tabs")).transform'), 'none', 'telefono: torna scorrendo in alto')
+    else:
+        check(pg.evaluate('getComputedStyle(document.getElementById("tabs")).transform') == 'none', 'PC: la colonna resta fissa')
+
+
+@test()
+def test_v2_selezione_barra_azioni_a_colonne(env, dev):
+    pg = v2(env, dev)
+    tap_verse(pg, 1)
+    check(pg.is_visible('#actions'), 'barra azioni')
+    check(pg.is_hidden('#tabs'), 'la barra delle sezioni lascia il posto alla selezione')
+    eq(pg.inner_text('#act-med').strip().split('\n')[-1], 'Nota', 'etichetta «Nota»')
+    widths = pg.evaluate('[...document.querySelectorAll(".act-row .act")].map(e=>e.getBoundingClientRect().width)')
+    check(len(widths) == 4 and max(widths) - min(widths) < 1.5, 'quattro colonne uguali: ' + str(widths))
+
+
+# ---- PC e allineamento ----
+@test('desk')
+def test_v2_layout_pc(env, dev):
+    pg = v2(env, dev)
+    w = pg.evaluate('document.getElementById("text").getBoundingClientRect().width')
+    check(500 <= w <= 700, 'colonna di lettura centrata e stretta: ' + str(w))
+    eq(pg.evaluate('getComputedStyle(document.querySelector("#text .txt")).fontSize'), '21px', 'testo più grande su PC')
+    eq(pg.evaluate('getComputedStyle(document.querySelector("#text .txt")).textAlign'), 'left', 'testo allineato a sinistra')
+    eq(pg.evaluate('document.getElementById("tabs").getBoundingClientRect().width'), 220, 'sezioni a sinistra, 220 px')
+    eq(pg.evaluate('getComputedStyle(document.getElementById("tabs")).position'), 'fixed', 'colonna fissa')
+    check(pg.evaluate('(()=>{const a=document.querySelector(".bar-in").getBoundingClientRect(), t=document.getElementById("text").getBoundingClientRect(); return Math.abs(a.left-t.left)<1 && Math.abs(a.right-t.right)<1})()'), 'barra alta allineata alla colonna')
+    check(pg.evaluate('(()=>{const t=document.getElementById("text"); return getComputedStyle(t).backgroundColor !== getComputedStyle(document.body).backgroundColor})()'), 'fondo diverso fuori dalla colonna')
+    check(pg.evaluate('(()=>{const t=document.getElementById("text").getBoundingClientRect(), p=document.getElementById("btn-prev").getBoundingClientRect(), n=document.getElementById("btn-next").getBoundingClientRect(); return p.right<=t.left && n.left>=t.right})()'), 'capitoli come frecce ai lati')
+    pg.click('#btn-aa'); pg.wait_for_timeout(260)
+    pw = pg.evaluate('document.querySelector(".panel").getBoundingClientRect().width')
+    check(pw <= 421, 'foglio Aa centrato, max 420 px: ' + str(pw))
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(260)
+
+
+@test()
+def test_v2_giustificato_nel_foglio_aa(env, dev):
+    pg = v2(env, dev)
+    pg.click('#btn-aa'); pg.wait_for_timeout(260)
+    pg.click('.panel .seg button:has-text("Giustificato")'); pg.wait_for_timeout(100)
+    eq(ls(pg, 'margine.v2.just'), '1', 'opzione salvata')
+    eq(pg.evaluate('getComputedStyle(document.querySelector("#text .txt")).textAlign'), 'justify', 'testo giustificato')
+    pg.keyboard.press('Escape')

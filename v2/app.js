@@ -15,7 +15,7 @@ import * as parole from './parole.js';
 import * as xref from './xref.js';
 
 const $ = id => document.getElementById(id);
-const K_HIST = 'margine.v2.hist', K_FACE = 'margine.v2.face', K_SIZE = 'margine.v2.size', K_LEAD = 'margine.v2.lead', K_MARGIN = 'margine.v2.margin', K_MODE = 'margine.v2.mode', K_CONT = 'margine.v2.cont';
+const K_HIST = 'margine.v2.hist', K_FACE = 'margine.v2.face', K_SIZE = 'margine.v2.size', K_LEAD = 'margine.v2.lead', K_MARGIN = 'margine.v2.margin', K_MODE = 'margine.v2.mode', K_CONT = 'margine.v2.cont', K_JUST = 'margine.v2.just';
 const FACES = [['iowan', 'Iowan'], ['georgia', 'Georgia'], ['sys', 'Sistema']];
 const LEADS = [[1.45, 'Stretta'], [1.65, 'Normale'], [1.9, 'Ampia']];
 const MARGINS = [[14, 'Stretti'], [22, 'Normali'], [32, 'Ampi']];
@@ -29,18 +29,21 @@ const TEXT = {};                        // «libro.cap.vers» → testo di tutti
 const idOf = (b, c, n) => b + '.' + c + '.' + n;
 const verseTextOf = (b, c, n) => TEXT[idOf(b, c, n)] ?? chapters.textOf(idOf(b, c, n)) ?? '';
 let navSeq = 0, tail = null, lastY = 0, barsOff = false, expanded = false, returnTo = null, posTimer = 0, trackRaf = 0;
+let sec = 'bibbia', readerY = 0;          // sezione visibile e posizione della lettura quando si è in un'altra sezione
 let sel = new Set(), selKey = null, edit = null, moreObs = null;
 const readSections = new Set();
 
 /* ---------- Preferenze (solo visive, nuove chiavi) ---------- */
 const num = (k, d, lo, hi) => { const raw = store.get(k); const v = Number(raw); return raw !== null && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
 const pick = (k, list, d) => { const v = store.get(k); return list.some(([x]) => x === v) ? v : d; };
-const size = () => num(K_SIZE, 19, 15, 26);
+const wide = () => matchMedia('(min-width: 900px)').matches;
+const size = () => { const raw = store.get(K_SIZE), v = Number(raw); return raw !== null && Number.isFinite(v) ? Math.min(26, Math.max(15, v)) : wide() ? 21 : 19; };
 const lead = () => { const v = num(K_LEAD, 1.65, 1, 3); return LEADS.some(([x]) => x === v) ? v : 1.65; };
 const margin = () => { const v = num(K_MARGIN, 22, 8, 48); return MARGINS.some(([x]) => x === v) ? v : 22; };
 const face = () => pick(K_FACE, FACES, 'iowan');
 const mode = () => pick(K_MODE, MODES, 'lettura');
 const cont = () => store.get(K_CONT) === '1';
+const justified = () => store.get(K_JUST) === '1';
 
 function applyLook() {
   const st = document.documentElement.style;
@@ -51,6 +54,7 @@ function applyLook() {
   document.body.classList.remove('mode-lettura', 'mode-rif', 'mode-studio');
   document.body.classList.add('mode-' + mode());
   document.body.classList.toggle('cont', cont());
+  document.body.classList.toggle('just', justified());
   document.body.classList.toggle('bars-off', barsOff && !sel.size);
 }
 
@@ -217,7 +221,7 @@ function observeMore() {
 }
 let loadingMore = false;
 async function maybeMore() {
-  if (!cont() || loadingMore || !tail || !tail.ok) return;
+  if (!cont() || loadingMore || !tail || !tail.ok || sec !== 'bibbia') return;
   const next = step(tail.b, tail.c, 1);
   if (!next) return;
   loadingMore = true;
@@ -272,6 +276,7 @@ function setBars(show) {
   document.body.classList.toggle('bars-off', barsOff && !sel.size);
 }
 function onScroll() {
+  if (sec !== 'bibbia') return;
   const y = window.scrollY, d = y - lastY;
   lastY = y;
   if (Math.abs(d) > 6) { if (d > 0 && y > 80) setBars(false); else if (d < 0) setBars(true); }
@@ -329,7 +334,7 @@ function applyColor(i) {
 function renderActions() {
   const on = sel.size > 0;
   $('actions').hidden = !on;
-  $('turn').hidden = on;
+  document.body.classList.toggle('sel-on', on);
   if (!on) { $('act-more').hidden = true; $('actions').classList.remove('open'); return; }
   const b = selBook();
   [...$('dots').children].forEach((d, i) => {
@@ -533,6 +538,7 @@ function openAa() {
     group('Interlinea', segmented(LEADS.map(([v, t]) => [v, t]), lead(), v => { store.set(K_LEAD, String(v)); applyLook(); }, 'Interlinea'));
     group('Margini', segmented(MARGINS, margin(), v => { store.set(K_MARGIN, String(v)); applyLook(); }, 'Margini'));
     group('Tema', segmented(THEMES, theme.currentTheme(), v => theme.setTheme(v), 'Tema'));
+    group('Testo', segmented([['left', 'Sinistra'], ['justify', 'Giustificato']], justified() ? 'justify' : 'left', v => { store.set(K_JUST, v === 'justify' ? '1' : '0'); applyLook(); }, 'Allineamento'));
     group('Modalità', segmented(MODES, mode(), v => { store.set(K_MODE, v); applyLook(); }, 'Modalità'));
     group('Capitoli', segmented([['0', 'Separati'], ['1', 'Continui']], cont() ? '1' : '0', v => {
       store.set(K_CONT, v);
@@ -560,6 +566,15 @@ function openAa() {
       wrap.append(row);
     }
     body.append(wrap);
+    const acc = document.createElement('div'); acc.className = 'grp';
+    const al = document.createElement('p'); al.className = 'grp-l'; al.textContent = 'Account';
+    const row = rowBtn(); row.classList.add('sw');
+    const rn = document.createElement('span'); rn.className = 'grow'; rn.textContent = 'Account Google';
+    const rv = document.createElement('span'); rv.className = 'dim'; rv.textContent = api.isConfigured() ? 'Collegato' : 'Non collegato';
+    row.append(rn, rv, icon('right'));
+    row.addEventListener('click', openConnect);
+    acc.append(al, row);
+    body.append(acc);
     const credit = document.createElement('p'); credit.className = 'credits';
     credit.textContent = 'Testo: Riveduta 2020 © ADI-Media, da LaParola.net. Riferimenti: OpenBible.info (CC BY 4.0). Luoghi: OpenBible.info, Bible Geocoding Data.';
     body.append(credit);
@@ -688,24 +703,123 @@ function bind() {
   on('notes:changed', () => { if (!$('editor').hidden) return; repaint(); renderActions(); });
   on('data:changed', () => { repaint(); renderActions(); });
   on('theme:changed', () => applyLook());
+  on('config:changed', paintConn);
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) showSection(b.dataset.sec); });
+  $('conn').addEventListener('click', openConnect);
+}
+
+/* ---------- Sezioni: barra in basso (telefono) o colonna a sinistra (PC) ---------- */
+const SECTIONS = {home: {title: 'Home', fase: 6}, cerca: {title: 'Cerca', fase: 2}, quaderno: {title: 'Quaderno', fase: 3}, studio: {title: 'Studio', fase: 4}};
+const OLD_APP = '../';                  // la vecchia app non ha indirizzi per schermata: si apre la sua pagina iniziale
+function showSection(name) {
+  if (name === sec) return;
+  if (sec === 'bibbia') readerY = window.scrollY;
+  sec = name;
+  clearSel(); closeSheet(true);
+  document.body.dataset.sec = name;
+  for (const b of $('tabs').querySelectorAll('[data-sec]')) { if (b.dataset.sec === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  const info = SECTIONS[name];
+  $('pane').hidden = name === 'bibbia';
+  if (info) {
+    $('pane-title').textContent = info.title;
+    $('pane-note').textContent = 'In costruzione — arriva nella fase ' + info.fase + '.';
+    $('pane-open').href = OLD_APP;
+    $('pane-open').hidden = false;
+  }
+  if (name === 'bibbia') { window.scrollTo(0, readerY); lastY = readerY; }
+  else window.scrollTo(0, 0);
+  setBars(true);
+}
+
+/* ---------- Collegamento a Google (stessi dati e stessa logica dell'app «A margine») ---------- */
+const paintConn = () => { $('conn').hidden = api.isConfigured(); };
+function connError(err) {
+  return api.isAuthError(err) ? 'La chiave non è accettata. Controlla di averla copiata per intero.'
+    : /Web App di Google|chiave non è valida/.test(err.message) ? err.message
+    : 'Non riesco a raggiungere il Web App. Controlla l’indirizzo e che sia pubblicato per «Chiunque».';
+}
+/* Dal link «…#setup=indirizzo|chiave» (della vecchia app o di /v2/) estrae indirizzo e chiave */
+const cfgFromLink = text => { const i = text.indexOf('setup='); return i < 0 ? null : api.parseSetup(text.slice(i)); };
+/* Dopo il collegamento: sincronizzazione completa e ricarica del capitolo (ora dal servizio) */
+async function afterConnect() {
+  await sync.synchronize();
+  paintConn();
+  await go(S.b, S.c, S.v);
+}
+function openConnect() {
+  openSheet({title: 'Collega Google', build: ({body, close}) => {
+    const line = (cls, t) => { const e = document.createElement('p'); e.className = cls; e.textContent = t; body.append(e); return e; };
+    if (api.mode() === 'cloud') { line('lead', 'Questa pagina è ospitata da Google Apps Script: la sincronizzazione è già attiva.'); return; }
+    if (api.config()) {
+      line('lead', 'Collegato. Le tue note si sincronizzano con il tuo account Google.');
+      const off = document.createElement('button');
+      off.className = 'pill'; off.textContent = 'Scollega';
+      off.addEventListener('click', () => { api.clearConfig(); close(); toast('Scollegato. Le note restano su questo dispositivo.'); paintConn(); });
+      body.append(off);
+      return;
+    }
+    line('lead', 'Le tue meditazioni, i colori e i segnalibri si salvano nel tuo account Google, così li ritrovi su ogni dispositivo.');
+    const mk = (type, ph, label) => {
+      const i = document.createElement('input');
+      i.type = type; i.placeholder = ph; i.setAttribute('aria-label', label);
+      i.setAttribute('autocomplete', 'off'); i.setAttribute('autocapitalize', 'none'); i.spellcheck = false;
+      return i;
+    };
+    const link = mk('text', 'Incolla il link con #setup=…', 'Link di collegamento');
+    const url = mk('url', 'https://script.google.com/macros/s/…/exec', 'Indirizzo del Web App');
+    const key = mk('password', 'La chiave scritta nei log', 'Chiave');
+    key.setAttribute('autocomplete', 'new-password');
+    const fld = (label, input) => { const l = document.createElement('label'); l.className = 'fld'; const s = document.createElement('span'); s.textContent = label; l.append(s, input); return l; };
+    const form = document.createElement('form');
+    form.className = 'connect';
+    form.setAttribute('autocomplete', 'off');
+    const btn = document.createElement('button');
+    btn.type = 'submit'; btn.className = 'pill solid'; btn.textContent = 'Collega';
+    const msg = document.createElement('p'); msg.className = 'hint'; msg.setAttribute('role', 'status');
+    const or = document.createElement('p'); or.className = 'or'; or.textContent = 'oppure indirizzo e chiave';
+    form.append(fld('Link di collegamento', link), or, fld('Indirizzo del Web App', url), fld('Chiave', key), btn, msg);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      let cfg;
+      if (link.value.trim()) {
+        cfg = cfgFromLink(link.value.trim());
+        if (!cfg) { msg.textContent = 'Il link non sembra valido: deve contenere «#setup=» seguito dall’indirizzo e dalla chiave.'; return; }
+      } else if (url.value.trim() || key.value.trim()) cfg = {url: url.value, key: key.value};
+      else { msg.textContent = 'Incolla il link di collegamento oppure indirizzo e chiave.'; return; }
+      msg.textContent = 'Controllo il collegamento…';
+      btn.disabled = true;
+      try { await api.checkConfig(cfg.url, cfg.key); }
+      catch (err) { msg.textContent = connError(err); btn.disabled = false; return; }
+      try { api.setConfig(cfg.url, cfg.key); }
+      catch (err) { msg.textContent = err.message; btn.disabled = false; return; }
+      link.value = ''; url.value = ''; key.value = '';            // la chiave non resta sullo schermo
+      btn.disabled = false;
+      close(); toast('Collegato a Google');
+      await afterConnect();
+    });
+    body.append(form);
+  }});
 }
 
 /* ---------- Avvio ---------- */
 async function start() {
   theme.initTheme();
   accent.initAccent();
-  api.consumeSetupHash();
+  const setup = api.consumeSetupHash();
   chapters.loadPassages();
   sync.init();
   setIcon($('btn-hist'), 'clock');
-  document.querySelectorAll('[data-ico]').forEach(n => setIcon(n, n.dataset.ico));
+  document.querySelectorAll('[data-ico]').forEach(n => setIcon(n, n.dataset.ico, n.classList.contains('ti') ? 24 : 18));
   buildDots();
   bind();
   applyLook();
+  paintConn();
   await parole.ensure();
   const [b, c, v] = notes.pos();
   S.b = b; S.c = c; S.v = v;
   await go(b, c, v);
+  if (setup === 'ok') toast('Collegato a Google');
+  else if (setup === 'invalid') toast('Il link di collegamento non è valido');
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => { /* senza service worker si legge lo stesso */ });
   }
