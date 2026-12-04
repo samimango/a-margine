@@ -16,6 +16,7 @@ import * as parole from './parole.js';
 import * as tr from './traduzioni.js';
 import * as xref from './xref.js';
 import * as editor from './editor.js';
+import {alerts, liveStatus} from './syncui.js';
 import {openPicker, openLibrary} from './picker.js';
 
 const $ = id => document.getElementById(id);
@@ -639,7 +640,7 @@ function openAa() {
     const rv = document.createElement('span'); rv.className = 'dim'; rv.textContent = api.isConfigured() ? 'Collegato' : 'Non collegato';
     row.append(rn, rv, icon('right'));
     row.addEventListener('click', openConnect);
-    acc.append(al, row);
+    acc.append(al, row, liveStatus(document.createElement('p')));
     body.append(acc);
     const credit = document.createElement('p'); credit.className = 'credits';
     credit.textContent = 'Testo: Riveduta 2020 © ADI-Media, da LaParola.net. Riferimenti: OpenBible.info (CC BY 4.0). Luoghi: OpenBible.info, Bible Geocoding Data.';
@@ -896,19 +897,36 @@ function openConnect() {
   }});
 }
 
+/* «#setup=indirizzo|chiave» (link della vecchia app o di /v2/): la chiave si VERIFICA prima di salvarla.
+   Se la verifica fallisce non si salva nulla e non si dice «Collegato». Restituisce null o {ok, msg}. */
+async function consumeLink() {
+  if (!/^#setup=/.test(location.hash)) return null;
+  const raw = location.hash;
+  try { history.replaceState(history.state, '', location.pathname + location.search); } catch { /* ok */ }
+  const cfg = api.parseSetup(raw);
+  if (!cfg) return {ok: false, msg: 'Il link di collegamento non è valido'};
+  try { await api.checkConfig(cfg.url, cfg.key); }
+  catch (err) { return {ok: false, msg: 'Collegamento non riuscito: ' + connError(err)}; }
+  try { api.setConfig(cfg.url, cfg.key); } catch (err) { return {ok: false, msg: err.message}; }
+  return {ok: true, msg: 'Collegato a Google'};
+}
+
 /* ---------- Avvio ---------- */
 async function start() {
   theme.initTheme();
   accent.initAccent();
-  const setup = api.consumeSetupHash();
+  const linked = consumeLink();
   chapters.loadPassages();
-  sync.init();
+  /* la sincronizzazione parte dopo la verifica del link (se c'è), così non invia con una chiave non ancora controllata */
+  linked.then(r => { paintConn(); if (r) toast(r.msg, r.ok ? 2200 : 4000); sync.init(); });
+  on('sync:error', msg => toast('Sincronizzazione: ' + msg, 4000));
   setIcon($('btn-hist'), 'clock');
   document.querySelectorAll('[data-ico]').forEach(n => setIcon(n, n.dataset.ico, n.classList.contains('ti') ? 24 : 18));
   buildDots();
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'sections.css';
   document.head.append(css);
   bind();
+  $('sync-alert').append(alerts(id => ctx.openNote(id)));
   applyLook();
   paintConn();
   showSection('home');
@@ -916,8 +934,6 @@ async function start() {
   const [b, c, v] = notes.pos();
   S.b = b; S.c = c; S.v = v;
   await go(b, c, v);
-  if (setup === 'ok') toast('Collegato a Google');
-  else if (setup === 'invalid') toast('Il link di collegamento non è valido');
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(() => { /* senza service worker si legge lo stesso */ });
   }

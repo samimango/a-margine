@@ -3,6 +3,8 @@ import {h, text, noAutofill} from '../core/dom.js';
 import {icon} from '../core/icons.js';
 import * as router from '../core/router.js';
 import * as notes from '../core/notes.js';
+import * as api from '../core/api.js';
+import {NOTE_LIMIT, noteBytes} from '../core/sync.js';
 import * as chapters from '../core/chapters.js';
 import * as features from '../core/features.js';
 import * as ui from '../core/ui.js';
@@ -27,9 +29,17 @@ function ensureId() {
 function onInput(value) {
   if (!ensureId()) return;
   const r = notes.saveNote(activeId, {note: value});
-  if (r === 'limit') { editorHandle?.setText?.(currentText()); setStatus('Limite raggiunto (8 KB).'); }
-  else if (r === 'storage') setStatus('Non salvato. Copia la nota.');
-  else setStatus('Salvato');
+  /* Oltre il limite il testo torna a quello salvato: ciò che era già scritto resta, l'avviso è visibile */
+  if (r === 'limit') { editorHandle?.setText?.(currentText()); setStatus('Limite raggiunto (8 KB): non si aggiunge altro testo.'); }
+  else if (r === 'storage') setStatus('Non salvato sul dispositivo. Copia la nota.');
+  else setStatus(sizeStatus(value));
+}
+/* Contatore vicino al limite (7,5 KB) e avviso in locale oltre 8 KB (su Google quella nota non sarebbe accettata) */
+function sizeStatus(value) {
+  const b = noteBytes(value);
+  if (b > NOTE_LIMIT && !api.isConfigured()) return 'Salvato · oltre 8 KB non si potrà sincronizzare con Google';
+  if (b >= 7500) return (b / 1000).toLocaleString('it-CH', {maximumFractionDigits: 1}) + ' KB di 8 · Salvato';
+  return 'Salvato';
 }
 function setStatus(t) { D.status.textContent = t; }
 

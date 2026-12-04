@@ -9,6 +9,7 @@ import {cover} from '../core/covers.js';
 import {names, counts, SECTIONS, fmtRef} from '../core/bible.js';
 import {segmented, closeSheet} from '../ui.js';
 import * as dati from '../studio/dati.js';
+import {alerts, liveStatus} from '../syncui.js';
 
 const THEME_OPTIONS = [['light', 'Chiaro'], ['paper', 'Seppia'], ['dark', 'Scuro']];
 const loaded = new Set();
@@ -129,5 +130,7 @@ function settings(ctx) {
     api.isConfigured() ? 'Collegato' : 'Non collegato');
   const aspetto = row('Aspetto della lettura', 'Carattere, dimensione, margini', () => ctx.openAa());
   const credits = h('p', {class: 'hm-credits', text: 'Testo: Riveduta 2020 © ADI-Media, da LaParola.net. Riferimenti: OpenBible.info (CC BY 4.0). Luoghi: OpenBible.info, Bible Geocoding Data. Mappe: Biblica, CC BY-SA 4.0.'});
-  return h('div', {}, group([themeRow, account, aspetto]), credits);
+  /* stato di sincronizzazione sotto l’account (riga discreta) e avvisi di conflitti / note non salvate */
+  const status = liveStatus(h('p', {class: 'hm-sync', 'aria-live': 'polite'}));
+  return h('div', {}, group([themeRow, account, aspetto]), status, alerts(id => ctx.openNote(id)), credits);
 }
