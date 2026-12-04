@@ -827,6 +827,11 @@ function connError(err) {
     : 'Non riesco a raggiungere il Web App. Controlla l’indirizzo e che sia pubblicato per «Chiunque».';
 }
 /* Dal link «…#setup=indirizzo|chiave» (della vecchia app o di /v2/) estrae indirizzo e chiave */
+/* Ripulisce ciò che si incolla dal telefono: spazi, a capo, virgolette, «CHIAVE:», parametri dopo /exec */
+const cleanKey = v => String(v || '').replace(/^\s*chiave\s*:/i, '').replace(/[\s"'«»“”‘’]/g, '');
+const cleanUrl = v => { let u = String(v || '').replace(/[\s"'«»“”]/g, '');
+  u = u.replace(/\/macros\/u\/\d+\/s\//, '/macros/s/').replace(/(\/(exec|dev))[?#].*$/, '$1');
+  return u; };
 const cfgFromLink = text => { const i = text.indexOf('setup='); return i < 0 ? null : api.parseSetup(text.slice(i)); };
 /* Dopo il collegamento: sincronizzazione completa e ricarica del capitolo (ora dal servizio) */
 async function afterConnect() {
@@ -850,7 +855,7 @@ function openConnect() {
     const mk = (type, ph, label) => {
       const i = document.createElement('input');
       i.type = type; i.placeholder = ph; i.setAttribute('aria-label', label);
-      i.setAttribute('autocomplete', 'off'); i.setAttribute('autocapitalize', 'none'); i.spellcheck = false;
+      i.setAttribute('autocomplete', 'off'); i.setAttribute('autocapitalize', 'none'); i.setAttribute('autocorrect', 'off'); i.spellcheck = false;
       return i;
     };
     const link = mk('text', 'Incolla il link con #setup=…', 'Link di collegamento');
@@ -872,7 +877,7 @@ function openConnect() {
       if (link.value.trim()) {
         cfg = cfgFromLink(link.value.trim());
         if (!cfg) { msg.textContent = 'Il link non sembra valido: deve contenere «#setup=» seguito dall’indirizzo e dalla chiave.'; return; }
-      } else if (url.value.trim() || key.value.trim()) cfg = {url: url.value, key: key.value};
+      } else if (url.value.trim() || key.value.trim()) cfg = {url: cleanUrl(url.value), key: cleanKey(key.value)};
       else { msg.textContent = 'Incolla il link di collegamento oppure indirizzo e chiave.'; return; }
       msg.textContent = 'Controllo il collegamento…';
       btn.disabled = true;
