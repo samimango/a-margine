@@ -38,6 +38,24 @@ def tap_verse(pg, n):
 
 def selected(pg): return pg.evaluate('[...document.querySelectorAll(".v.sel")].map(e=>Number(e.dataset.n))')
 def ref(pg): return pg.inner_text('#ref-txt')
+def until(pg, expr, timeout=4000):
+    """Attende che l'espressione JavaScript diventi vera (controllando ogni 30 ms; la CSP vieta le stringhe da valutare)"""
+    import time
+    end = time.time() + timeout / 1000
+    while not pg.evaluate(expr):
+        if time.time() > end: raise AssertionError('scaduto in attesa di: ' + expr)
+        pg.wait_for_timeout(30)
+
+def settle(pg):
+    """Attende la fine di tutte le transizioni e animazioni (niente attese fisse)"""
+    until(pg, 'document.getAnimations().every(a => a.playState !== "running")')
+
+def close_sheet(pg):
+    """Chiude il foglio con Esc e attende che sia nascosto"""
+    pg.keyboard.press('Escape')
+    until(pg, 'document.getElementById("sheet").hidden', timeout=4000)
+    settle(pg)
+
 def keys(pg, prefix): return pg.evaluate('p=>Object.keys(localStorage).filter(k=>k.startsWith(p))', prefix)
 
 
@@ -112,7 +130,7 @@ def test_v2_selezione_non_contigua_e_chiusura(env, dev):
 @test()
 def test_v2_aspetto_tema_modalita(env, dev):
     pg = v2(env, dev)
-    pg.click('#btn-aa'); pg.wait_for_timeout(260)
+    pg.click('#btn-aa'); settle(pg)
     pg.click('.panel .seg button:has-text("Seppia")'); pg.wait_for_timeout(100)
     eq(pg.evaluate('document.documentElement.dataset.theme'), 'paper', 'tema seppia')
     eq(ls(pg, 'margine.theme'), 'paper', 'tema salvato nella chiave condivisa')
@@ -122,7 +140,7 @@ def test_v2_aspetto_tema_modalita(env, dev):
     check(pg.evaluate('document.body.classList.contains("mode-studio")'), 'modalità studio')
     eq(ls(pg, 'margine.v2.mode'), 'studio', 'modalità salvata')
     shot(pg, 'v2-aa')
-    pg.keyboard.press('Escape'); pg.wait_for_timeout(260)
+    close_sheet(pg)
     check(pg.evaluate('document.getElementById("sheet").hidden'), 'foglio chiuso con Esc')
 
 
@@ -243,8 +261,8 @@ def test_v2_collega_link_non_valido(env, dev):
 @test()
 def test_v2_account_google_nel_foglio_aa(env, dev):
     pg = start(env, dev, configured=False, url='/v2/', wait='#text .v')
-    pg.click('#btn-aa'); pg.wait_for_timeout(260)
-    pg.click('.panel .row:has-text("Account Google")'); pg.wait_for_timeout(260)
+    pg.click('#btn-aa'); settle(pg)
+    pg.click('.panel .row:has-text("Account Google")'); settle(pg)
     eq(pg.inner_text('#sheet .sheet-head h2'), 'Collega Google', 'dal foglio Aa si apre «Collega Google»')
     pg.keyboard.press('Escape')
 
@@ -307,16 +325,16 @@ def test_v2_layout_pc(env, dev):
     check(pg.evaluate('(()=>{const a=document.querySelector(".bar-in").getBoundingClientRect(), t=document.getElementById("text").getBoundingClientRect(); return Math.abs(a.left-t.left)<1 && Math.abs(a.right-t.right)<1})()'), 'barra alta allineata alla colonna')
     check(pg.evaluate('(()=>{const t=document.getElementById("text"); return getComputedStyle(t).backgroundColor !== getComputedStyle(document.body).backgroundColor})()'), 'fondo diverso fuori dalla colonna')
     check(pg.evaluate('(()=>{const t=document.getElementById("text").getBoundingClientRect(), p=document.getElementById("btn-prev").getBoundingClientRect(), n=document.getElementById("btn-next").getBoundingClientRect(); return p.right<=t.left && n.left>=t.right})()'), 'capitoli come frecce ai lati')
-    pg.click('#btn-aa'); pg.wait_for_timeout(260)
+    pg.click('#btn-aa'); settle(pg)
     pw = pg.evaluate('document.querySelector(".panel").getBoundingClientRect().width')
     check(pw <= 421, 'foglio Aa centrato, max 420 px: ' + str(pw))
-    pg.keyboard.press('Escape'); pg.wait_for_timeout(260)
+    close_sheet(pg)
 
 
 @test()
 def test_v2_giustificato_nel_foglio_aa(env, dev):
     pg = v2(env, dev)
-    pg.click('#btn-aa'); pg.wait_for_timeout(260)
+    pg.click('#btn-aa'); settle(pg)
     pg.click('.panel .seg button:has-text("Giustificato")'); pg.wait_for_timeout(100)
     eq(ls(pg, 'margine.v2.just'), '1', 'opzione salvata')
     eq(pg.evaluate('getComputedStyle(document.querySelector("#text .txt")).textAlign'), 'justify', 'testo giustificato')
@@ -353,7 +371,7 @@ def test_v2_parole_sottolineate_in_ogni_modalita(env, dev):
     eq(pg.evaluate('getComputedStyle(document.querySelector("#text .pw")).textDecorationLine'), 'underline', 'sottolineatura in Lettura')
     pg.click('#text .pw:has-text("hin")'); pg.wait_for_timeout(300)
     check(pg.evaluate('!document.getElementById("sheet").hidden && document.querySelector("#sheet h2").textContent') == 'hin', 'tocco sulla parola apre la scheda in Lettura')
-    pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+    close_sheet(pg)
     # interruttori spenti: nessuna parola in nessuna modalità
     pg2 = v2(env, dev, storage={**EZ4, 'margine.v2.mode': 'studio', 'margine.parole.misure': '0', 'margine.parole.monete': '0'})
     eq(pg2.evaluate('document.querySelectorAll("#text .pw").length'), 0, 'con Misure e Monete spenti non ci sono parole')
@@ -390,3 +408,69 @@ def test_v2_barre_nascoste_nascondono_anche_i_capitoli(env, dev):
         check(pg.evaluate('parseFloat(getComputedStyle(document.getElementById("reader")).paddingBottom) >= 115'), 'spazio in fondo al testo sopra barra sezioni e pulsanti')
         pg.evaluate('window.scrollTo(0, 0)'); pg.wait_for_timeout(300)
         eq(pg.evaluate('getComputedStyle(document.getElementById("btn-prev")).height'), '32px', 'pulsanti più piccoli')
+
+
+@test('phone')
+def test_v2_foglio_si_trascina_e_chiude(env, dev):
+    pg = v2(env, dev)
+    pg.click('#btn-aa'); settle(pg)
+    check(pg.is_visible('.panel.bottom'), 'foglio Aa aperto')
+    gx, gy = pg.evaluate('(() => { const r = document.querySelector(".sheet-grab").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()')
+    h = pg.evaluate('document.querySelector(".panel").offsetHeight')
+    # tiro corto (meno del 30%): il foglio rimbalza e resta aperto, senza residui di trascinamento
+    pg.mouse.move(gx, gy); pg.mouse.down()
+    for i in range(1, 7): pg.mouse.move(gx, gy + i * 5)
+    pg.mouse.up(); settle(pg)
+    check(not pg.evaluate('document.getElementById("sheet").hidden'), 'tiro corto: il foglio resta aperto')
+    eq(pg.evaluate('document.querySelector(".panel").style.transform'), '', 'nessun residuo di trascinamento')
+    # oltre il 30% dell'altezza: il foglio segue il dito e si chiude
+    pg.mouse.move(gx, gy); pg.mouse.down()
+    for i in range(1, 21): pg.mouse.move(gx, gy + i * (h * 0.5 / 20))
+    pg.mouse.up()
+    until(pg, 'document.getElementById("sheet").hidden', timeout=4000); settle(pg)
+    check(pg.evaluate('document.getElementById("sheet").hidden'), 'trascinato oltre il 30%: il foglio si chiude')
+
+
+@test('phone')
+def test_v2_swipe_capitolo_con_il_dito(env, dev):
+    pg = v2(env, dev)
+    eq(ref(pg), 'Giovanni 1', 'partenza')
+    x, y = pg.evaluate('(() => { const r = document.getElementById("text").getBoundingClientRect(); return [r.left + r.width * 0.8, r.top + 200]; })()')
+    pg.mouse.move(x, y); pg.mouse.down()                      # verso sinistra: capitolo successivo
+    for i in range(1, 16): pg.mouse.move(x - i * 12, y)
+    pg.mouse.up()
+    until(pg, 'document.getElementById("ref-txt").textContent === "Giovanni 2"', timeout=4000); settle(pg)
+    eq(ref(pg), 'Giovanni 2', 'swipe a sinistra: capitolo successivo')
+    x, y = pg.evaluate('(() => { const r = document.getElementById("text").getBoundingClientRect(); return [r.left + r.width * 0.2, r.top + 200]; })()')
+    pg.mouse.move(x, y); pg.mouse.down()                      # verso destra: torna al precedente
+    for i in range(1, 16): pg.mouse.move(x + i * 12, y)
+    pg.mouse.up()
+    until(pg, 'document.getElementById("ref-txt").textContent === "Giovanni 1"', timeout=4000); settle(pg)
+    eq(ref(pg), 'Giovanni 1', 'swipe a destra: capitolo precedente')
+    eq(pg.evaluate('getComputedStyle(document.getElementById("text")).transform'), 'none', 'il testo torna nella posizione normale')
+
+
+@test('phone')
+def test_v2_studio_push_e_bordo_sinistro(env, dev):
+    pg = v2(env, dev)
+    pg.click('#tabs [data-sec="studio"]'); pg.wait_for_selector('#pane .st-li'); settle(pg)
+    pg.click('#pane .st-li >> nth=0'); pg.wait_for_selector('#pane .st-back')
+    check(pg.evaluate('document.querySelector("#pane .st-body").classList.contains("pg-push")'), 'la scheda entra con lo scorrimento in avanti')
+    settle(pg)
+    pg.mouse.move(6, 400); pg.mouse.down()                    # bordo sinistro verso destra: indietro
+    for i in range(1, 21): pg.mouse.move(6 + i * 12, 400)
+    pg.mouse.up()
+    until(pg, '!document.querySelector("#pane .st-back")', timeout=4000); settle(pg)
+    check(pg.evaluate('!document.querySelector("#pane .st-back")'), 'il bordo sinistro riporta all elenco')
+
+
+@test('phone')
+def test_v2_sezione_ricorda_lo_scorrimento(env, dev):
+    pg = v2(env, dev)
+    pg.click('#tabs [data-sec="studio"]'); pg.wait_for_selector('#pane .st-li'); settle(pg)
+    pg.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)')
+    y = pg.evaluate('Math.round(window.scrollY)')
+    check(y > 0, 'elenco scorso in fondo: ' + str(y))
+    pg.click('#tabs [data-sec="home"]'); pg.wait_for_selector('#pane'); settle(pg)
+    pg.click('#tabs [data-sec="studio"]'); settle(pg)
+    eq(pg.evaluate('Math.round(window.scrollY)'), y, 'tornando allo Studio la posizione è quella di prima')

@@ -34,9 +34,12 @@ export function toast(msg, ms = 2200) {
   toastTimer = setTimeout(() => { el.hidden = true; }, ms);
 }
 
-/* Foglio: dal basso (predefinito) o dall'alto. build(corpo) riempie il contenuto; chiude con tocco sul velo, trascinamento della maniglia o Esc. */
+/* Foglio: dal basso (predefinito) o dall'alto. Apertura e chiusura con molla (320 ms). Sul telefono il foglio segue il dito:
+   oltre il 30% dell'altezza, o con velocità, chiude; altrimenti rimbalza. build(corpo) riempie il contenuto;
+   chiude con tocco sul velo, trascinamento o Esc. */
 const sheetEl = () => document.getElementById('sheet');
 let closeTimer = 0, onCloseFn = null;
+const phoneNow = () => !matchMedia('(min-width: 900px)').matches;
 export function openSheet({title = '', dir = 'bottom', build, onClose}) {
   closeSheet(true);
   const root = sheetEl();
@@ -61,25 +64,67 @@ export function openSheet({title = '', dir = 'bottom', build, onClose}) {
   root.replaceChildren(scrim, panel);
   root.hidden = false;
   onCloseFn = onClose || null;
-  // trascinamento della maniglia per chiudere
-  let y0 = null;
-  grab.addEventListener('pointerdown', e => { y0 = e.clientY; grab.setPointerCapture(e.pointerId); });
-  grab.addEventListener('pointerup', e => { if (y0 !== null && (dir === 'top' ? y0 - e.clientY : e.clientY - y0) > 40) closeSheet(); y0 = null; });
+  dragSheet(root, panel, body, dir);
   const add = (el) => body.append(el);
   build({body, head, add, close: closeSheet});
-  requestAnimationFrame(() => root.classList.add('open'));
+  // il fotogramma iniziale (fuori schermo) deve essere disegnato prima di aprire: così la molla parte davvero
+  void panel.offsetWidth;
+  root.classList.add('open');
   return {close: closeSheet, body, head};
+}
+
+/* Trascinamento del foglio con il dito (pointer events). Parte dalla maniglia o dal titolo, oppure dal testo
+   quando è già in fondo (in alto per il foglio dall'alto) e si tira nel verso della chiusura. */
+function dragSheet(root, panel, body, dir) {
+  const scrim = root.querySelector('.scrim');
+  const sign = dir === 'top' ? -1 : 1;
+  const atEdge = () => dir === 'top' ? body.scrollTop + body.clientHeight >= body.scrollHeight - 2 : body.scrollTop <= 0;
+  let st = null;
+  panel.addEventListener('pointerdown', e => {
+    if (!phoneNow() || e.button > 0 || !root.classList.contains('open')) return;
+    st = {id: e.pointerId, y0: e.clientY, t0: e.timeStamp, zone: Boolean(e.target.closest('.sheet-grab, .sheet-head')), on: false, dist: 0, h: panel.offsetHeight || 1};
+  });
+  panel.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.id) return;
+    const d = sign * (e.clientY - st.y0);            // verso la chiusura, in px
+    if (!st.on) {
+      if (d < 8 || (!st.zone && !atEdge())) return;
+      st.on = true;
+      panel.setPointerCapture(e.pointerId);
+      root.classList.add('dragging');
+      body.style.overflowY = 'hidden';
+      st.t0 = e.timeStamp;
+    }
+    st.dist = Math.max(0, d);
+    panel.style.transform = `translate3d(0, ${sign * st.dist}px, 0)`;
+    scrim.style.opacity = String(Math.max(0, 1 - st.dist / st.h));
+  });
+  const end = (e, cancel) => {
+    if (!st || e.pointerId !== st.id) return;
+    const s = st; st = null;
+    if (!s.on) return;
+    body.style.overflowY = '';
+    root.classList.remove('dragging');
+    const v = s.dist / Math.max(16, e.timeStamp - s.t0);     // px per ms
+    // inline a riposo nello stesso istante in cui il foglio cambia stato: la transizione parte dalla posizione del dito
+    panel.style.transform = ''; scrim.style.opacity = '';
+    if (!cancel && (s.dist > s.h * 0.3 || v > 0.5)) { closeSheet(); return; }
+    panel.classList.add('rebound');
+    setTimeout(() => panel.classList.remove('rebound'), 420);
+  };
+  panel.addEventListener('pointerup', e => end(e, false));
+  panel.addEventListener('pointercancel', e => end(e, true));
 }
 export function closeSheet(silent = false) {
   const root = sheetEl();
   if (root.hidden) return;
-  root.classList.remove('open');
+  root.classList.remove('open', 'dragging');
   clearTimeout(closeTimer);
   const cb = onCloseFn; onCloseFn = null;
   if (!silent && cb) cb();
   // chiusura silenziosa (anche per aprire subito un altro foglio): immediata, senza timer che rischi di nascondere il nuovo
   if (silent) { root.hidden = true; root.replaceChildren(); return; }
-  closeTimer = setTimeout(() => { root.hidden = true; root.replaceChildren(); }, 200);
+  closeTimer = setTimeout(() => { root.hidden = true; root.replaceChildren(); }, 280);
 }
 export const sheetOpen = () => !sheetEl().hidden;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });

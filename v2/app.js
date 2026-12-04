@@ -10,7 +10,7 @@ import * as theme from './core/theme.js';
 import * as accent from './core/accent.js';
 import {names, counts, bookStyle, colorNames, step, fmtRef, parseRef, SECTIONS} from './core/bible.js';
 import {on} from './core/bus.js';
-import {icon, setIcon, toast, openSheet, closeSheet, segmented} from './ui.js';
+import {icon, setIcon, toast, openSheet, closeSheet, sheetOpen, segmented} from './ui.js';
 
 import * as parole from './parole.js';
 import * as tr from './traduzioni.js';
@@ -39,6 +39,7 @@ let pendingV = 0;                       // versetto da raggiungere quando il let
 let sec = 'bibbia', readerY = 0;          // sezione visibile e posizione della lettura quando si è in un'altra sezione
 let sel = new Set(), selKey = null, moreObs = null;
 const readSections = new Set();
+const secY = {};                        // posizione di scorrimento di ogni sezione quando la si lascia
 
 /* ---------- Preferenze (solo visive, nuove chiavi) ---------- */
 const num = (k, d, lo, hi) => { const raw = store.get(k); const v = Number(raw); return raw !== null && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
@@ -291,7 +292,7 @@ async function maybeMore() {
   finally { loadingMore = false; }
   if (token === navSeq && tail.ok && $('more').getBoundingClientRect().top < innerHeight + 300) maybeMore();
 }
-function turn(d) { const s = step(S.b, S.c, d); if (s) go(s[0], s[1], 1); }
+function turn(d) { const s = step(S.b, S.c, d); return s ? go(s[0], s[1], 1) : Promise.resolve(); }
 
 function updateRef() { $('ref-txt').textContent = names[S.b] + ' ' + S.c; }
 function remember(b, c) {
@@ -685,6 +686,157 @@ function openHistory() {
     }
   }});
 }
+/* ---------- Movimento: lettore, bordo sinistro, pagine, editor ---------- */
+const EASE = 'cubic-bezier(.2,.8,.2,1)';
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let swipedAt = -1e9;                    // fine dell'ultimo passaggio di pagina con il dito
+
+/* Lettore: il dito verso sinistra porta al capitolo successivo, verso destra al precedente; il testo segue il dito */
+function setupReaderSwipe() {
+  const text = $('text');
+  let sw = null, busy = false;
+  const dirOf = dx => (dx < 0 ? 1 : -1);             // 1 = successivo
+  text.addEventListener('pointerdown', e => {
+    if (busy || e.button > 0 || wide() || sec !== 'bibbia' || sheetOpen()) return;
+    sw = {id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, on: false, dx: 0};
+  });
+  text.addEventListener('pointermove', e => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
+    if (!sw.on) {
+      if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }   // scorrimento verticale: il lettore resta com'è
+      if (Math.abs(dx) < 10) return;
+      sw.on = true;
+      text.setPointerCapture(e.pointerId);
+      text.classList.add('swiping');
+    }
+    const ok = Boolean(step(S.b, S.c, dirOf(dx)));
+    sw.dx = ok ? dx : dx * 0.25;                       // senza capitolo in quella direzione il testo fa resistenza
+    text.style.transform = `translate3d(${sw.dx}px,0,0)`;
+  });
+  const finish = (e, cancel) => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const s = sw; sw = null;
+    if (!s.on) return;
+    text.classList.remove('swiping');
+    swipedAt = performance.now();
+    const d = dirOf(s.dx), v = s.dx / Math.max(16, e.timeStamp - s.t0);
+    const far = Math.abs(s.dx) > Math.min(120, innerWidth * 0.25) || Math.abs(v) > 0.5;
+    if (!cancel && far && step(S.b, S.c, d)) { busy = true; pageSwipe(d, s.dx).finally(() => { busy = false; }); }
+    else rebound(s.dx);
+  };
+  text.addEventListener('pointerup', e => finish(e, false));
+  text.addEventListener('pointercancel', e => finish(e, true));
+
+  async function pageSwipe(d, dx) {
+    if (reduced()) { await turn(d); text.animate([{opacity: 0}, {opacity: 1}], {duration: 160, easing: 'ease-out'}); return; }
+    const out = text.animate([{transform: `translate3d(${dx}px,0,0)`, opacity: 1}, {transform: `translate3d(${-d * 100}%,0,0)`, opacity: 0}], {duration: 180, easing: EASE, fill: 'forwards'});
+    await out.finished.catch(() => {});
+    await turn(d);                                      // il capitolo nuovo arriva mentre il vecchio è uscito
+    out.cancel();
+    text.style.transform = `translate3d(${d * 100}%,0,0)`;
+    const inn = text.animate([{transform: `translate3d(${d * 100}%,0,0)`, opacity: .3}, {transform: 'translate3d(0px,0,0)', opacity: 1}], {duration: 280, easing: EASE});
+    text.style.transform = 'translate3d(0px,0,0)';      // inline già sulla posizione finale: nessun salto quando finisce l'animazione
+    await inn.finished.catch(() => {});
+    text.style.transform = '';
+  }
+  function rebound(dx) {
+    if (!dx || reduced()) { text.style.transform = ''; return; }
+    text.style.transform = 'translate3d(0px,0,0)';
+    text.animate([{transform: `translate3d(${dx}px,0,0)`}, {transform: 'translate3d(0px,0,0)'}], {duration: 360, easing: 'cubic-bezier(.34,1.3,.64,1)'}).finished.then(() => { text.style.transform = ''; }, () => {});
+  }
+}
+
+/* Bordo sinistro (20 px): scorrere verso destra torna indietro, come in iOS. Vale per l'editor e per le pagine di Studio */
+function setupEdgeBack() {
+  const pane = $('pane'), ed = $('editor');
+  let edge = null;
+  const target = () => {
+    if (!ed.hidden) return {el: ed, act: () => $('ed-done').click(), slide: false};
+    const back = pane.querySelector('.st-back'), root = pane.querySelector(':scope > .st-root');
+    return back && root && !pane.hidden ? {el: root, act: () => back.click(), slide: true} : null;
+  };
+  document.addEventListener('pointerdown', e => {
+    if (edge || e.clientX > 20 || e.button > 0) return;
+    const tg = target();
+    if (tg) edge = {id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, dx: 0, on: false, tg};
+  });
+  document.addEventListener('pointermove', e => {
+    if (!edge || e.pointerId !== edge.id) return;
+    const dx = e.clientX - edge.x0, dy = e.clientY - edge.y0;
+    if (!edge.on) {
+      if (Math.abs(dy) > 8 && Math.abs(dy) > dx) { edge = null; return; }
+      if (dx < 10) return;
+      edge.on = true;
+    }
+    edge.dx = dx;
+    edge.tg.el.style.transform = `translate3d(${Math.max(0, dx)}px,0,0)`;
+  });
+  const end = (e, cancel) => {
+    if (!edge || e.pointerId !== edge.id) return;
+    const s = edge; edge = null;
+    if (!s.on) return;
+    const el = s.tg.el, v = s.dx / Math.max(16, e.timeStamp - s.t0);
+    const commit = !cancel && (s.dx > innerWidth * 0.35 || v > 0.5);
+    const to = commit ? 'translate3d(100%,0,0)' : 'translate3d(0px,0,0)';
+    el.style.transform = to;
+    const a = el.animate([{transform: `translate3d(${Math.max(0, s.dx)}px,0,0)`}, {transform: to}], {duration: 220, easing: EASE, fill: 'forwards'});
+    a.finished.then(() => {
+      el.style.transform = '';
+      if (commit) { if (el === ed) ed.dataset.quietAt = String(performance.now()); s.tg.act(); }
+      a.cancel();
+    }, () => { el.style.transform = ''; });
+  };
+  document.addEventListener('pointerup', e => end(e, false));
+  document.addEventListener('pointercancel', e => end(e, true));
+}
+
+/* Studio: le pagine scorrono come nello stack di iOS (avanti da destra, indietro da sinistra). Il verso si ricava dai titoli
+   della pagina prima e di quella nuova: se il titolo nuovo è il «indietro» della pagina attuale, si va avanti. */
+function setupPush() {
+  const pane = $('pane');
+  let prev = null;
+  const read = () => {
+    const root = pane.querySelector(':scope > .st-root');
+    if (!root) return null;
+    const body = root.querySelector(':scope > .st-body');
+    return {root, t: body?.querySelector('.st-h1')?.textContent ?? '', bk: root.querySelector(':scope > .st-bar .st-back span:last-child')?.textContent ?? null};
+  };
+  new MutationObserver(() => {
+    const cur = read();
+    if (!cur) { prev = null; return; }
+    const old = prev;
+    prev = {t: cur.t, bk: cur.bk};
+    if (!old) return;
+    let cls = null;
+    if (cur.bk !== null && cur.bk === old.t) cls = 'pg-push';
+    else if (old.bk !== null && old.bk === cur.t) cls = 'pg-pop';
+    else if (cur.t !== old.t) cls = 'pg-fade';
+    if (!cls) return;
+    for (const n of cur.root.children) { n.classList.remove('pg-push', 'pg-pop', 'pg-fade'); n.classList.add(cls); }
+  }).observe(pane, {childList: true, subtree: true});
+}
+
+/* Editor: all'uscita lo schermo scivola via verso destra (l'elemento nascosto non si anima, quindi se ne anima una copia) */
+function setupEditorExit() {
+  const ed = $('editor');
+  new MutationObserver(() => {
+    if (!ed.hidden || reduced()) return;
+    if (performance.now() - Number(ed.dataset.quietAt || 0) < 600) return;   // già uscito con il gesto
+    const g = ed.cloneNode(true);
+    g.hidden = false;
+    g.removeAttribute('id');
+    g.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    const src = ed.querySelectorAll('textarea'), dst = g.querySelectorAll('textarea');
+    src.forEach((t, i) => { dst[i].value = t.value; });
+    g.setAttribute('aria-hidden', 'true'); g.inert = true;
+    g.classList.add('ghost-out');
+    document.body.append(g);
+    g.addEventListener('animationend', e => { if (e.target === g) g.remove(); });
+    setTimeout(() => g.remove(), 400);
+  }).observe(ed, {attributes: true, attributeFilter: ['hidden']});
+}
+
 /* ---------- Collegamenti dei pulsanti ---------- */
 function bind() {
   // tocco: scelta di libro e capitolo; tenendo premuto: traduzione
@@ -706,6 +858,7 @@ function bind() {
   $('back').addEventListener('click', () => { if (returnTo) { const r = returnTo; hideBack(); go(r.b, r.c, r.v); } });
 
   $('text').addEventListener('click', e => {
+    if (performance.now() - swipedAt < 400) return;     // il tocco che chiude un passaggio di pagina non apre nulla
     const t = e.target;
     const word = t.closest('.pw');
     if (word && !sel.size) { openWord(word); return; }          // la parola sottolineata (in ogni modalità) apre la scheda
@@ -751,6 +904,7 @@ function bind() {
   on('config:changed', paintConn);
   $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) showSection(b.dataset.sec); });
   $('conn').addEventListener('click', openConnect);
+  setupReaderSwipe(); setupEdgeBack(); setupPush(); setupEditorExit();
 }
 
 /* ---------- Sezioni: barra in basso (telefono) o colonna a sinistra (PC) ----------
@@ -774,7 +928,7 @@ function flash(v) {
 async function showSection(name, params) {
   if (name === sec && !params) return;
   const seq = ++secSeq;
-  if (sec === 'bibbia') readerY = window.scrollY;
+  if (sec === 'bibbia') readerY = window.scrollY; else secY[sec] = window.scrollY;
   sec = name;
   clearSel(); closeSheet(true); editor.close();
   document.body.dataset.sec = name;
@@ -792,11 +946,12 @@ async function showSection(name, params) {
   }
   pane.hidden = false;
   pane.classList.add('sec-root');
-  window.scrollTo(0, 0);
+  pane.classList.remove('fx'); void pane.offsetWidth; pane.classList.add('fx');
   // le sezioni pronte; una sezione in arrivo si aggiunge qui quando il suo file è sul sito
   const mod = SECTION_READY.has(name) ? await import('./sections/' + name + '.js').catch(err => { console.error('sezione ' + name, err); return null; }) : null;
   if (seq !== secSeq) return;
-  if (mod) { mod.mount(pane, ctx, params); return; }
+  if (mod) { mod.mount(pane, ctx, params); window.scrollTo(0, params ? 0 : (secY[name] ?? 0)); return; }
+  window.scrollTo(0, 0);
   const wrap = document.createElement('div'); wrap.className = 'st-root';
   const t = document.createElement('h1'); t.className = 'st-h1'; t.textContent = SECTION_LABEL[name] || name;
   const p = document.createElement('p'); p.className = 'pane-note'; p.textContent = 'In costruzione.';
