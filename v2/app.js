@@ -862,12 +862,12 @@ function setupReaderSwipe() {
     const s = step(S.b, S.c, d);
     if (s) await loadText(s[0], s[1]).catch(() => null);      // il capitolo nuovo è pronto prima che il vecchio esca: mai pagina vuota
     if (reduced()) { await turn(d); text.animate([{opacity: 0}, {opacity: 1}], {duration: 160, easing: 'ease-out'}); return; }
-    const out = text.animate([{transform: `translate3d(${dx}px,0,0)`, opacity: 1}, {transform: `translate3d(${-d * 100}%,0,0)`, opacity: 0}], {duration: 180, easing: EASE, fill: 'forwards'});
+    const out = text.animate([{transform: `translate3d(${dx}px,0,0)`, opacity: 1}, {transform: `translate3d(${-d * 100}%,0,0)`, opacity: 0}], {duration: 130, easing: EASE, fill: 'forwards'});
     await out.finished.catch(() => {});
     await turn(d);                                      // il capitolo nuovo arriva mentre il vecchio è uscito
     out.cancel();
     text.style.transform = `translate3d(${d * 100}%,0,0)`;
-    const inn = text.animate([{transform: `translate3d(${d * 100}%,0,0)`, opacity: .3}, {transform: 'translate3d(0px,0,0)', opacity: 1}], {duration: 280, easing: EASE});
+    const inn = text.animate([{transform: `translate3d(${d * 100}%,0,0)`, opacity: .3}, {transform: 'translate3d(0px,0,0)', opacity: 1}], {duration: 220, easing: EASE});
     text.style.transform = 'translate3d(0px,0,0)';      // inline già sulla posizione finale: nessun salto quando finisce l'animazione
     await inn.finished.catch(() => {});
     text.style.transform = '';
@@ -1093,12 +1093,20 @@ function ghostOut(el) {
   if (r.height < 1) return;
   const wrap = document.createElement('div');
   wrap.className = 'ghost-wrap'; wrap.setAttribute('aria-hidden', 'true');
-  const g = el.cloneNode(true);
-  g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
-  g.hidden = false; g.inert = true;
-  g.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;`;
+  /* Il lettore può avere molti capitoli montati: si copiano solo quelli a vista (copiare tutto costava un ridisegno intero) */
+  const parts = el.querySelector('.chap') ? [...el.querySelectorAll('.chap')].filter(c => { const q = c.getBoundingClientRect(); return q.bottom > -40 && q.top < innerHeight + 40; }) : [el];
+  const g = document.createElement('div');
+  g.style.cssText = 'position:absolute;inset:0;';
+  for (const part of parts) {
+    const q = part.getBoundingClientRect();
+    const c = part.cloneNode(true);
+    c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    c.hidden = false; c.inert = true;
+    c.style.cssText = `position:absolute;left:${q.left}px;top:${q.top}px;width:${q.width}px;`;
+    g.append(c);
+  }
   wrap.append(g); document.body.append(wrap);
-  const a = g.animate([{opacity: 1}, {opacity: 0}], {duration: 240, easing: EASE, fill: 'forwards'});
+  const a = g.animate([{opacity: 1}, {opacity: 0}], {duration: 160, easing: EASE, fill: 'forwards'});
   a.finished.then(() => wrap.remove(), () => wrap.remove());
 }
 async function showSection(name, params) {

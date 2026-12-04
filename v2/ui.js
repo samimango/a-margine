@@ -42,7 +42,7 @@ let closeTimer = 0, onCloseFn = null;
 const phoneNow = () => !matchMedia('(min-width: 900px)').matches;
 /* Focus: con un foglio aperto il resto della pagina è inerte (Tab e VoiceOver restano nel foglio); alla chiusura il focus torna
    al pulsante da cui il foglio è partito. */
-let opener = null, inerted = [];
+let opener = null, inerted = [], inertTimer = 0;
 function inertBackground(on) {
   for (const el of inerted) el.inert = false;
   inerted = [];
@@ -90,7 +90,7 @@ export function openSheet({title = '', dir = 'bottom', build, onClose}) {
   // il fotogramma iniziale (fuori schermo) deve essere disegnato prima di aprire: così la molla parte davvero
   void panel.offsetWidth;
   root.classList.add('open');
-  inertBackground(true);
+  inertTimer = setTimeout(() => { if (root.classList.contains('open')) inertBackground(true); }, 260);   // a fine apertura: renderlo inerte a metà animazione costava un ridisegno
   panel.focus({preventScroll: true});
   return {close: closeSheet, body, head};
 }
@@ -140,6 +140,7 @@ function dragSheet(root, panel, body, dir) {
 export function closeSheet(silent = false, replacing = false) {
   const root = sheetEl();
   if (root.hidden) return;
+  clearTimeout(inertTimer);
   if (!replacing) { inertBackground(false); restoreFocus(); }
   root.classList.remove('open', 'dragging');
   clearTimeout(closeTimer);
@@ -147,7 +148,7 @@ export function closeSheet(silent = false, replacing = false) {
   if (!silent && cb) cb();
   // chiusura silenziosa (anche per aprire subito un altro foglio): immediata, senza timer che rischi di nascondere il nuovo
   if (silent) { root.hidden = true; root.replaceChildren(); return; }
-  closeTimer = setTimeout(() => { root.hidden = true; root.replaceChildren(); }, 280);
+  closeTimer = setTimeout(() => { root.hidden = true; root.replaceChildren(); }, 220);
 }
 export const sheetOpen = () => !sheetEl().hidden;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });

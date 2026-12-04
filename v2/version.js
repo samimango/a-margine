@@ -1,6 +1,7 @@
 /* Novità dell'ultimo rilascio (la versione stessa si legge dal nome della cache in sw.js: una sola fonte).
    Va aggiornato a ogni pubblicazione insieme a VERSION in sw.js. */
 export const NOTES = [
+  'Più fluida: barre senza sfocatura, pannelli e passaggi più rapidi, dissolvenza di uscita più leggera quando il lettore ha molti capitoli.',
   'Accessibilità: versetti selezionabili da tastiera e VoiceOver, focus nei pannelli, scritte attenuate più contrastate, «Riduci movimento» anche nello swipe indietro.',
   'Offline: il worker della vecchia app non cancella più la cache di Bibbia Studio.',
   'Selettore dei libri: si apre dal basso, quasi a schermo intero. «Libreria» fissa in fondo, sfondo più scuro dietro i fogli, «Prec./Succ.» nascosti quando un foglio è aperto.',
