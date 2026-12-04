@@ -1,5 +1,6 @@
 /* Sezione Studio: elenco iOS degli strumenti, ricerca in alto, una pagina per strumento.
-   mount(el, ctx, params): params {kind, id} apre direttamente una scheda (es. «Approfondisci in Studio» dal lettore).
+   mount(el, ctx, params): params {kind, id} apre direttamente una scheda (es. «Approfondisci in Studio» dal lettore);
+   kind 'misura' apre il convertitore già impostato su quell'unità (params.n: il numero del versetto, se c'è).
    La pila delle pagine resta tra un passaggio e l'altro nelle altre sezioni. */
 import {h} from '../core/dom.js';
 import {norm} from '../core/bible.js';
@@ -8,14 +9,17 @@ import * as S from '../studio/schede.js';
 import * as A from '../studio/atlante.js';
 
 let root = null, ctx = null, stack = [];
-const CATEGORIE = ['peso', 'lunghezza', 'capacità', 'moneta', 'tempo'];
-const CAT_LABEL = {peso: 'Pesi', lunghezza: 'Lunghezze', 'capacità': 'Capacità', moneta: 'Monete', tempo: 'Tempo e feste'};
 
 export function mount(el, c, params) {
   ctx = c;
   A.css('../sections-studio.css');
   root = h('div', {class: 'st-root'});
   el.replaceChildren(root);
+  if (params?.kind === 'misura') {
+    stack = [listPage(), misurePage({id: params.id, n: params.n})];
+    draw();
+    return;
+  }
   if (params?.kind) {
     stack = [listPage()];
     openEntry(params.kind, params.id);
@@ -101,19 +105,15 @@ const personaggiPage = () => libreriaPage('Personaggi',
     .sort((a, b) => byName(a.node.nome, b.node.nome))),
   x => li(x.node.nome, x.node.ruolo, () => openEntry('personaggio', x.node.id)));
 
-function misurePage() {
+/* Il convertitore tiene l'unità e il numero nella pagina: restano quando si apre una scheda e si torna indietro */
+function misurePage(preset) {
+  const n = Number(preset?.n);
+  const st = {id: preset?.id || 'talento', n: Number.isFinite(n) && n > 0 ? n : 1};
   return {title: 'Misure e monete', render(body) {
     const box = h('div', {}, h('p', {class: 'st-hint', text: 'Caricamento…'}));
     body.append(box);
-    dati.measures().then(all => {
-      const out = [S.convertitore(all)];
-      for (const cat of CATEGORIE) {
-        const items = all.filter(m => m.categoria === cat).sort((a, b) => byName(a.parole[0], b.parole[0]))
-          .map(m => li((m.parole || [])[0], m.valore, () => openEntry('misura', m.id)));
-        if (items.length) out.push(group(CAT_LABEL[cat], items));
-      }
-      box.replaceChildren(...out);
-    }).catch(() => box.replaceChildren(h('p', {class: 'st-hint', text: 'Non riesco a leggere le misure. Riprova con la rete attiva.'})));
+    dati.measures().then(all => box.replaceChildren(S.misureConv(all, {openCard: id => openEntry('misura', id)}, st)))
+      .catch(() => box.replaceChildren(h('p', {class: 'st-hint', text: 'Non riesco a leggere le misure. Riprova con la rete attiva.'})));
   }};
 }
 

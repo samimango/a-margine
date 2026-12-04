@@ -51,16 +51,58 @@
 .st-tag-k { display: inline-block; padding: 3px 9px; border-radius: 999px; background: var(--chip); color: var(--ink); font-weight: 600; }
 .st-tag-n { color: var(--dim); }
 
-/* Convertitore */
-.st-conv { background: var(--panel); border-radius: 12px; padding: 12px 14px; margin: 4px 0 18px; box-shadow: 0 0 0 .5px var(--line); }
-.st-conv-t { margin: 0 0 8px; font-weight: 600; }
-.st-conv-form { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 8px; align-items: stretch; }
-.st-conv-form .st-input { min-width: 0; }
-.st-conv-out { margin-top: 6px; }
-.st-conv-g { margin: 12px 0 2px; font-size: 13px; font-weight: 600; color: var(--dim); }
-.st-conv-row { display: block; margin: 0; padding: 8px 0; border-top: .5px solid var(--line); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
-.st-conv-n { font-variant-numeric: tabular-nums; }
-.st-conv-u { color: var(--dim); }
+/* Misure e monete · convertitore. Solo token dell'app (--panel, --ink, --dim, --chip, --line, --accent, --accent-text,
+   --accent-ink, --face): si adatta a chiaro, seppia, scuro e all'accento dell'ultimo libro. Bersagli ≥ 44 px. */
+.st-mc { margin: 4px 0 0; -webkit-tap-highlight-color: transparent; }
+.st-mc-step { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.st-mc-rb { flex: none; width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--chip); color: var(--ink); font: 300 30px/1 var(--ui); display: grid; place-items: center; }
+.st-mc-rb:active { transform: scale(.94); }
+.st-mc-numwrap { flex: 1; min-width: 0; text-align: center; }
+.st-mc-n { display: block; width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; outline: 0; background: transparent; text-align: center; color: var(--ink); font: 400 clamp(40px, 15vw, 64px)/1.05 var(--face, Georgia, serif); font-variant-numeric: lining-nums tabular-nums; caret-color: var(--accent-text); }
+.st-mc-n:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; border-radius: 8px; }
+.st-mc-ul { display: block; margin-top: 2px; font-size: 17px; font-weight: 600; color: var(--accent-text); }
+.st-mc-seg { display: flex; background: var(--chip); border-radius: 10px; padding: 2px; margin-top: 16px; }
+.st-mc-seg button { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: 500 14px var(--ui); text-align: center; white-space: nowrap; }
+.st-mc-seg button[aria-pressed="true"] { background: var(--panel); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .14); }
+.st-mc-caps { display: flex; gap: 8px; overflow-x: auto; margin: 10px 0 0; padding: 2px 0; scrollbar-width: none; }
+.st-mc-caps::-webkit-scrollbar { display: none; }
+.st-mc-pill { flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px; border: .5px solid var(--line); background: var(--panel); color: var(--dim); font: 15px var(--ui); text-align: center; }
+.st-mc-pill[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+
+.st-mc-res { margin-top: 14px; padding: 18px 18px 16px; border-radius: 16px; background: var(--panel); box-shadow: 0 0 0 .5px var(--line); }
+.st-mc-k { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.st-mc-big { margin: 6px 0 0; font: 400 clamp(36px, 13vw, 56px)/1.05 var(--face, Georgia, serif); font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; color: var(--ink); }
+.st-mc-cmp { margin: 8px 0 0; font-size: 16px; line-height: 1.45; color: var(--dim); }
+.st-mc-ill { margin-top: 12px; }
+.st-mc-icons { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--dim); }
+.st-mc-icons svg { display: block; }
+.st-mc-fac { margin-left: 8px; font: 18px var(--face, Georgia, serif); color: var(--accent-text); }
+.st-mc-bar { height: 10px; border-radius: 5px; background: var(--chip); overflow: hidden; }
+.st-mc-bar i { display: block; height: 100%; background: var(--accent-text); }
+.st-mc-ruler { display: block; width: 100%; height: auto; overflow: visible; }
+.st-mc-ruler .m { fill: var(--accent-text); }
+.st-mc-ruler .r { fill: var(--dim); opacity: .45; }
+.st-mc-ruler .tk line { stroke: var(--dim); stroke-width: 1; }
+.st-mc-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; font-size: 12.5px; color: var(--dim); }
+.st-mc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.st-mc-dot { display: inline-block; width: 14px; height: 6px; border-radius: 3px; }
+.st-mc-dot.m { background: var(--accent-text); }
+.st-mc-dot.r { background: var(--dim); opacity: .45; }
+
+.st-mc-other { margin-top: 12px; border-radius: 16px; background: var(--panel); overflow: hidden; box-shadow: 0 0 0 .5px var(--line); }
+.st-mc-other > .st-mc-k { padding: 16px 18px 6px; }
+.st-mc-row2 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-height: 44px; padding: 12px 18px; border-top: .5px solid var(--line); }
+.st-mc-v { font: 400 22px/1.2 var(--face, Georgia, serif); white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.st-mc-t { font-size: 15px; line-height: 1.3; text-align: right; }
+.st-mc-t small { display: block; margin-top: 2px; font-size: 12px; color: var(--dim); }
+
+.st-mc-h { margin: 26px 4px 0; font-size: 17px; font-weight: 600; }
+.st-mc-all .st-group { margin: 12px 0; }
+.st-mc-row { padding: 0; align-items: stretch; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.st-mc-main { flex: 1; min-width: 0; min-height: 44px; padding: 10px 14px; border: 0; background: transparent; color: var(--ink); display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+.st-mc-main:active { background: var(--chip); }
+.st-mc-open { flex: none; width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--dim); display: grid; place-items: center; }
+.st-mc-foot { margin: 14px 4px 0; font-size: 12.5px; line-height: 1.5; color: var(--dim); }
 
 /* Atlante tradizionale e interattivo: la vista delle tavole e della mappa vengono dalla vecchia app */
 .st-tv-view .st-action { margin-top: 0; }
