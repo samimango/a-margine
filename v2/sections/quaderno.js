@@ -9,6 +9,7 @@ import {on} from '../core/bus.js';
 import {h, shortText} from '../core/dom.js';
 import {segmented, openSheet, closeSheet, toast} from '../ui.js';
 import * as editor from '../editor.js';
+import {alerts} from '../syncui.js';
 
 const dayFmt = t => (t ? new Date(t).toLocaleDateString('it-CH', {day: 'numeric', month: 'short', year: 'numeric'}) : '');
 const idParts = id => id.split('.').map(Number);
@@ -36,7 +37,9 @@ export function mount(el, ctx) {
   const tabs = h('div', {class: 'segwrap'});
   const body = h('div', {class: 'sec-body'});
   const add = h('button', {class: 'q-add', type: 'button', 'aria-label': 'Nuova meditazione', text: '+', on: {click: newMeditation}});
-  el.append(h('div', {class: 'sec-col'}, h('div', {class: 'q-head'}, h('h1', {class: 'sec-title', text: 'Quaderno'}), add), tabs, body));
+  /* Avvisi di sincronizzazione: conflitti da confrontare e meditazioni non salvate su Google (sparisce da sé) */
+  const notice = alerts(id => openNote(id));
+  el.append(h('div', {class: 'sec-col'}, h('div', {class: 'q-head'}, h('h1', {class: 'sec-title', text: 'Quaderno'}), add), notice, tabs, body));
 
   const openNote = (id) => {
     const [b, c, f, t] = id.startsWith('free.') ? [null, null, 1, 1] : [...idParts(id).slice(0, 4)];

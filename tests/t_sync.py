@@ -93,7 +93,7 @@ def modifiche_non_valide_isolate(env, dev):
 def offline_poi_online(env, dev):
     srv = Srv(); env.srvs.append(srv); v = srv.view(); v.fail = True
     pg = env.new('phone', srv=v)
-    write_note(pg, 1, 'scritta offline', chapter=(42, 1)); pg.wait_for_timeout(1500)
+    write_note(pg, 1, 'scritta offline', chapter=(42, 1)); pg.wait_for_timeout(3300)  # invio dopo 3 s dall'ultima modifica
     eq(rec(pg, '42.1.1')['note'], 'scritta offline'); check('42.1.1.note' in lsj(pg, 'margine.pending.v1'))
     tab(pg, 'oggi'); check('da riprovare' in pg.inner_text('#syncState'), pg.inner_text('#syncState'))
     v.fail = False; pg.evaluate("dispatchEvent(new Event('online'))"); pg.wait_for_timeout(1500)

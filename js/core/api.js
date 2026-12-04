@@ -60,8 +60,9 @@ export function consumeSetupHash() {
 }
 
 function fail(message, code, status) { const e = Error(message); e.code = code; e.status = status; return e; }
-/* Il servizio ha rifiutato i dati (non è un problema di rete) */
-export const isInvalid = err => Boolean(err && (err.status === 400 || /non valid/i.test(String(err.message || err))));
+/* Il servizio ha rifiutato i dati (non è un problema di rete). Si guarda il codice del protocollo, non il testo:
+   «Chiave non valida.» ha code 'auth' e NON è un dato rifiutato. */
+export const isInvalid = err => Boolean(err && (err.code === 'invalid' || err.status === 400));
 export const isAuthError = err => Boolean(err && (err.code === 'auth' || err.status === 401));
 
 export async function call(method, data, {timeout = RPC_TIMEOUT, cfg: override} = {}) {

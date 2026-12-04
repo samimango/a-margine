@@ -83,7 +83,7 @@ def impostazioni_colori_e_voci(env, dev):
     for r in ['Nomi dei colori', 'Collega il tuo Google', 'Esporta le meditazioni', 'Copia negli appunti', 'Importa il testo della Bibbia', 'Apri su LaParola.net']: check(r in rows, f'{r} in {rows}')
     pg.click('.settings .row:has-text("Nomi dei colori")'); pg.wait_for_selector('#colorsForm')
     pg.fill('#colorsForm label:nth-child(1) input', 'Bontà'); pg.click('#colorsForm button[type=submit]'); pg.wait_for_timeout(300)
-    eq(lsj(pg, 'margine.labels')[0], 'Bontà'); pg.wait_for_timeout(900)
+    eq(lsj(pg, 'margine.labels')[0], 'Bontà'); pg.wait_for_timeout(3300)  # invio dopo 3 s dall'ultima modifica
     check('label.0' in pg.srv.user_props(), 'il nome del colore va sul servizio')
     open_ref(pg, 42, 3, 1); tap_verse(pg, 3); check('Bontà' in pg.get_attribute('#palette2 button:nth-child(2)', 'title'))
     # la pagina «Collega» è raggiungibile e mostra lo stato

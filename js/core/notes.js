@@ -5,6 +5,7 @@ import * as store from './store.js';
 import {K} from './store.js';
 import {names, counts, defaultLabels, MAX_VERSE, bounds, ref} from './bible.js';
 import * as sync from './sync.js';
+import {NOTE_LIMIT, noteBytes} from './sync.js';
 import {emit, on} from './bus.js';
 import {uuid, isoDay} from './dom.js';
 import * as api from './api.js';
@@ -41,7 +42,8 @@ export function setLabels(values) {
 /* ---- Salvataggio. Restituisce 'ok' | 'limit' (oltre 8 KB) | 'storage' (non salvato) ---- */
 export function saveNote(target, fields, quiet = false) {
   if (!target) return 'storage';
-  if (api.isConfigured() && typeof fields.note === 'string' && new Blob([JSON.stringify(fields.note)]).size > 8000) return 'limit';
+  /* Il limite vale quando si è collegati (è quello del servizio); in locale la nota si salva e l'avviso arriva al collegamento */
+  if (api.isConfigured() && typeof fields.note === 'string' && noteBytes(fields.note) > NOTE_LIMIT) return 'limit';
   const before = record(target), item = {...before, ...fields};
   const changed = Object.entries(fields).some(([f, v]) => (before[f] ?? (f === 'note' ? '' : null)) !== v);
   if (changed) item.t = Date.now();

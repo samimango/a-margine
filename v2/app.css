@@ -308,3 +308,30 @@ button:not(:disabled):not(.dot):active, .row:active, .sec-row:active, .st-li:act
 /* Copie delle pagine che escono (sfumano o scorrono via): fuori dal flusso, non interattive */
 .ghost-wrap { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 17; }
 .ghost-wrap > * { background: var(--bg); }
+
+/* ---- Sincronizzazione: stato discreto, avvisi, conflitti, editor (limite 8 KB) ---- */
+.sy-slot { max-width: var(--col); margin: 0 auto; padding: 0 16px; }
+.sy-alerts { display: grid; gap: 6px; margin: 0 auto 8px; max-width: var(--col); }
+.sy-alerts[hidden] { display: none; }
+.sy-alert { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r-card, 12px); background: var(--chip); color: var(--ink); font-size: 13.5px; line-height: 1.4; }
+.sy-alert.warn { box-shadow: inset 3px 0 0 var(--accent-text); }
+.sy-alert .grow { flex: 1; }
+.sy-alert .link { white-space: nowrap; }
+.sy-alert .link, .q-alerts .link { color: var(--accent-text); font-weight: 600; min-height: var(--hit); padding: 0 4px; }
+.hm-sync { margin: 6px 4px 14px; font-size: 13px; color: var(--dim); }
+.q-alerts { margin: 0 0 10px; }
+.cf-card { border-radius: var(--r-card, 12px); background: var(--panel); padding: 14px; margin: 12px 0; box-shadow: inset 0 0 0 1px var(--line); }
+.cf-title { margin: 0 0 8px; font-weight: 600; font-size: 15px; }
+.cf-ver { padding: 10px 0; border-top: 1px solid var(--line); }
+.cf-ver:first-of-type { border-top: 0; }
+.cf-lab { margin: 0 0 4px; font-size: 12.5px; color: var(--dim); }
+.cf-text { margin: 0 0 8px; font-size: 15px; line-height: 1.5; white-space: pre-wrap; max-height: 9em; overflow: auto; }
+.cf-ver .pill { margin: 0; }
+.ed-notice { margin: 0 16px 6px; padding: 8px 12px; border-radius: var(--r-card, 12px); background: var(--chip); color: var(--ink); font-size: 13.5px; line-height: 1.4; box-shadow: inset 3px 0 0 var(--accent-text); }
+.ed-notice[hidden], .ed-count[hidden], .ed-confirm[hidden] { display: none; }
+.ed-count { margin: 0; text-align: right; font-size: 12.5px; color: var(--dim); padding: 0 16px; }
+.ed-count.near { color: var(--accent-text); font-weight: 600; }
+.ed-status.warn { color: var(--accent-text); font-weight: 600; }
+.ed-confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 6px 16px 0; font-size: 14px; }
+.ed-confirm p { width: 100%; margin: 0 0 4px; text-align: center; }
+.ed-confirm .pill { display: inline-block; margin: 0; }
