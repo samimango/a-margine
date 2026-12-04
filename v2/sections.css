@@ -89,6 +89,9 @@ html[data-theme="dark"] .hit-mark { background: rgba(226, 182, 64, .34); }
 .pk-list { padding-bottom: 8px; }   /* il pulsante Libreria sta dopo la lista, incollato in fondo al foglio */
 .pk-lib { display: block; width: 100%; min-height: var(--hit); border-radius: 12px; background: var(--chip); color: var(--ink); font-weight: 600; font-size: 16px; box-shadow: inset 0 0 0 1px var(--line); }
 
+.panel.tall { height: 92vh; max-height: 92vh; }
+.panel.tall .pk-top { padding-top: 4px; }
+
 /* ---- Libreria ---- */
 .lib .segwrap { margin-top: 2px; }
 .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 16px 12px; padding: 6px 2px 14px; }

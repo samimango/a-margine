@@ -8,7 +8,7 @@ v2 = base.v2
 ref = base.ref
 
 def picker_open(pg):
-    pg.click('#ref'); pg.wait_for_selector('.panel.top .pk-book', timeout=5000); pg.wait_for_timeout(250)
+    pg.click('#ref'); pg.wait_for_selector('.panel.bottom .pk-book', timeout=5000); pg.wait_for_timeout(250)
 
 def sheet_top(pg):
     return pg.evaluate('(()=>{const p=document.querySelector(".panel");return p?Math.round(p.getBoundingClientRect().top):null})()')
@@ -18,7 +18,7 @@ def sheet_top(pg):
 def test_v2_selettore_si_apre_dall_alto_sul_libro_attuale(env, dev):
     pg = v2(env, dev)
     picker_open(pg)
-    eq(pg.evaluate('document.querySelector(".panel").className'), 'panel top', 'il pannello scende dall\'alto')
+    check('tall' in pg.evaluate('document.querySelector(".panel").className') and 'bottom' in pg.evaluate('document.querySelector(".panel").className'), 'il foglio sale dal basso, quasi a schermo intero')
     eq(pg.evaluate('document.querySelector(".pk-book.on").dataset.book'), '42', 'Giovanni è il libro attuale')
     eq(pg.get_attribute('.pk-book.on', 'aria-expanded'), 'true', 'il libro attuale è già espanso')
     eq(pg.evaluate('document.querySelectorAll(".pk-chips .chip").length'), 21, 'griglia dei 21 capitoli di Giovanni')
@@ -39,7 +39,7 @@ def test_v2_selettore_espande_e_va_al_capitolo(env, dev):
     eq(pg.evaluate('document.querySelectorAll(".pk-chips .chip").length'), 16, 'capitoli di Romani')
     pg.click('.pk-chips .chip >> text="8"'); pg.wait_for_timeout(350)
     eq(ref(pg), 'Romani 8', 'tocco sul capitolo apre subito il testo')
-    check(not pg.is_visible('.panel.top'), 'il selettore si chiude')
+    check(not pg.is_visible('.panel.bottom'), 'il selettore si chiude')
 
 
 @test()

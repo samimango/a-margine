@@ -1,4 +1,4 @@
-/* Selettore libro e capitolo: si apre dall'alto toccando il riferimento. 66 libri in ordine canonico con
+/* Selettore libro e capitolo: si apre dal basso, quasi a schermo intero, toccando il riferimento. 66 libri in ordine canonico con
    separatori; un libro si espande nella griglia dei capitoli; «gv 3» o «Giovanni 3,16» vanno diretti.
    Libreria visuale (copertine) raggiungibile dal selettore: ordine biblico o per categorie. */
 import {names, counts, parseRef, findBook, matchBooks, fmtRef, testamentLabel} from './core/bible.js';
@@ -20,7 +20,8 @@ function refCandidates(term) {
 
 /* Apre il selettore. cur = {b, c} della lettura; go(b, c, v) apre il passo; library() apre la libreria. */
 export function openPicker({cur, go, library}) {
-  openSheet({title: 'Scegli capitolo', dir: 'top', build: ({body, head}) => {
+  openSheet({title: 'Scegli capitolo', dir: 'bottom', build: ({body, head}) => {
+    body.parentElement.classList.add('tall');        // foglio dal basso, quasi a schermo intero
     head.remove();                                   // il titolo è dentro il pannello, con la ricerca
     const input = h('input', {class: 'pk-input', type: 'search', placeholder: 'Libro o riferimento, per esempio gv 3', 'aria-label': 'Cerca libro o riferimento', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'go', name: 'libro-cerca', 'data-form-type': 'other', 'data-lpignore': 'true', 'data-1p-ignore': ''});
     const direct = h('div', {class: 'pk-direct'});
