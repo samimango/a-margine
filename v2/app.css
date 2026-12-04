@@ -68,6 +68,8 @@ body:not([data-sec="bibbia"]) .bar-top, body:not([data-sec="bibbia"]) #reader, b
 /* Nascosti insieme alle barre: opacità e visibilità (lo spostamento da solo lasciava il bordo sopra il testo sull'iPhone) */
 body.bars-off .turn { opacity: 0; visibility: hidden; transform: translateY(16px); transition: opacity 200ms var(--spring), transform 200ms var(--spring), visibility 0s linear 200ms; }
 body.sel-on .turn { display: none; }
+/* Con un foglio aperto i pulsanti dei capitoli non servono e non devono stare sopra il testo */
+body:has(#sheet.open) .turn { opacity: 0; visibility: hidden; }
 
 /* Barra delle sezioni (telefono: in basso; PC: colonna a sinistra) */
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 22; height: calc(var(--tabs-h) + var(--safe-b)); padding: 0 4px var(--safe-b); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--chrome); -webkit-backdrop-filter: saturate(160%) blur(14px); backdrop-filter: saturate(160%) blur(14px); border-top: .5px solid var(--line); transition: transform 200ms var(--spring); }
@@ -170,7 +172,7 @@ body.mode-lettura .vn { color: var(--dim); }
 
 /* ---------- Fogli ---------- */
 .sheet { position: fixed; inset: 0; z-index: 60; }
-.sheet .scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .28); opacity: 0; transition: opacity 200ms var(--spring); }
+.sheet .scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .46); opacity: 0; transition: opacity 200ms var(--spring); }
 .sheet.open .scrim { opacity: 1; }
 .panel { position: absolute; left: 0; right: 0; background: var(--panel); color: var(--ink); max-height: 86vh; display: flex; flex-direction: column; transition: transform 320ms var(--spring); }
 .panel.bottom { bottom: 0; border-radius: var(--r-sheet) var(--r-sheet) 0 0; transform: translateY(100%); padding-bottom: var(--safe-b); }
