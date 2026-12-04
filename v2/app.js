@@ -1036,7 +1036,7 @@ function flash(v) {
 }
 /* Copia visiva di un elemento che sfuma via (non interattiva): serve a far uscire la pagina precedente */
 function ghostOut(el) {
-  if (!el || reduced()) return;
+  if (!el || reduced() || !el.innerText.trim()) return;   // niente copia di una pagina ancora vuota: all'avvio faceva un lampo bianco
   const r = el.getBoundingClientRect();
   if (r.height < 1) return;
   const wrap = document.createElement('div');

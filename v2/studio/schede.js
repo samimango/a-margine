@@ -109,6 +109,8 @@ export function libroPage(b, ctx) {
    da «oggi» (anche le frazioni «1/16 di una paga giornaliera»); per una moneta senza dato diretto si risale per
    rapporto esatto (1 asse = 1/16 di denaro, 1 denaro = 1 giornata). I giorni di lavoro all'anno vengono dal dato del talento. */
 const CAT_ORDER = [['peso', 'Pesi'], ['lunghezza', 'Lunghezze'], ['capacità', 'Capacità'], ['moneta', 'Monete']];
+/* pesi che sono anche monete: il siclo e il bekà si pesano (Ez 4,10; Es 38,26) e si contano come denaro: stanno in entrambe le schede */
+const ALSO_PESO = new Set(['siclo', 'beka']);
 const CAT_ALL = [...CAT_ORDER, ['tempo', 'Tempo e feste']];
 const NUM_WORD = {un: 1, una: 1, uno: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10};
 const UNIT_OF = {g: ['peso', 1], kg: ['peso', 1000], cm: ['lunghezza', 0.01], m: ['lunghezza', 1], km: ['lunghezza', 1000], litri: ['capacità', 1]};
@@ -305,9 +307,9 @@ function capCmp(l) {
 }
 
 /* risultato di n unità di u: testo grande, confronto, illustrazione */
-function describe(M, u, n) {
+function describe(M, u, n, asPeso = false) {
   if (n === 0) return {big: '≈ 0 ' + (PLUR[u.id] || u.sing), cmp: 'Quantità zero.', ill: null};
-  if (u.cat === 'moneta' && u.giorn !== null) {
+  if (u.cat === 'moneta' && u.giorn !== null && !asPeso) {
     const t = n * u.giorn, sp = workSpan(t, M.giorniAnno);
     const cmp = sp ? `Paga di un bracciante: ${sp} (${M.giorniAnno} giorni l’anno).` : 'Paga giornaliera di un bracciante.';
     return {
@@ -381,7 +383,7 @@ const fmtIn = n => String(n).replace('.', ',');
 export function misureConv(all, {openCard}, st) {
   const M = model(all);
   if (!M.byUnit.has(st.id)) st.id = M.units[0]?.id;
-  const numIn = noAutofill(h('input', {class: 'st-mc-n', type: 'text', inputmode: 'decimal', 'aria-label': 'Quantità', enterkeyhint: 'done'}), 'quantita');
+  const numIn = noAutofill(h('input', {class: 'st-mc-n', type: 'text', inputmode: 'decimal', 'aria-label': 'Quantità: tocca per scrivere un numero', enterkeyhint: 'done', placeholder: '0'}), 'quantita');
   const ul = h('span', {class: 'st-mc-ul'});
   const segBox = h('div', {class: 'st-mc-seg', role: 'group', 'aria-label': 'Categoria'});
   const capBox = h('div', {class: 'st-mc-caps', role: 'group', 'aria-label': 'Unità'});
@@ -393,16 +395,18 @@ export function misureConv(all, {openCard}, st) {
   const plus = h('button', {class: 'st-mc-rb', type: 'button', 'aria-label': 'Aumenta'}, '+');
 
   const choose = id => { st.id = id; paint(false); };
-  const load = id => { choose(id); window.scrollTo(0, 0); };
+  const load = id => { st.tab = null; choose(id); window.scrollTo(0, 0); };
   const paint = typing => {
     const u = M.byUnit.get(st.id);
-    segBox.replaceChildren(...CAT_ORDER.map(([c, label]) => h('button', {type: 'button', 'aria-pressed': String(c === u.cat), text: label,
-      on: {click: () => choose(M.units.find(x => x.cat === c).id)}})));
-    capBox.replaceChildren(...M.units.filter(x => x.cat === u.cat).map(x => h('button', {class: 'st-mc-pill', type: 'button',
+    const inTab = (x, t) => x.cat === t || (t === 'peso' && ALSO_PESO.has(x.id));
+    const tab = st.tab && inTab(u, st.tab) ? st.tab : u.cat;
+    segBox.replaceChildren(...CAT_ORDER.map(([c, label]) => h('button', {type: 'button', 'aria-pressed': String(c === tab), text: label,
+      on: {click: () => { st.tab = c; choose(M.units.find(x => inTab(x, c)).id); }}})));
+    capBox.replaceChildren(...M.units.filter(x => inTab(x, tab)).map(x => h('button', {class: 'st-mc-pill', type: 'button',
       'aria-pressed': String(x.id === u.id), text: x.sing, on: {click: () => choose(x.id)}})));
     ul.textContent = Math.abs(st.n - 1) < 1e-9 ? u.sing : (PLUR[u.id] || u.sing);
     if (!typing) numIn.value = fmtIn(st.n);
-    const r = describe(M, u, st.n);
+    const r = describe(M, u, st.n, tab === 'peso' && u.cat === 'moneta');
     big.textContent = r.big;
     cmp.textContent = r.cmp;
     ill.replaceChildren(...(r.ill ? [r.ill] : []));
@@ -414,6 +418,7 @@ export function misureConv(all, {openCard}, st) {
     if (v === null) { cmp.textContent = 'Scrivi una quantità: cifre, con la virgola o il punto (es. 0,5).'; return; }
     st.n = v; paint(true);
   });
+  numIn.addEventListener('focus', () => setTimeout(() => numIn.select(), 0));
   numIn.addEventListener('blur', () => { numIn.value = fmtIn(st.n); });
   minus.addEventListener('click', () => { st.n = Math.max(0, round2(st.n - (st.n > 1 ? 1 : 0.5))); paint(false); });
   plus.addEventListener('click', () => { st.n = round2(st.n + (st.n >= 1 ? 1 : 0.5)); paint(false); });

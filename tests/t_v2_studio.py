@@ -284,3 +284,18 @@ def test_studio_misure_demo_schermate(env, dev):
         pg.screenshot(path=str(harness.ROOT / 'demo' / f'misure-390-{theme}.png'))
 
 
+
+
+@test('phone')
+def test_studio_siclo_anche_tra_i_pesi(env, dev):
+    """Il siclo (e il bekà) stanno anche in «Pesi»: si sceglie lì, la scheda resta «Pesi»; il numero si scrive con la tastiera"""
+    pg = misure(env, dev)
+    cat(pg, 'Pesi')
+    check(pg.locator('#pane .st-mc-pill:text-is("siclo")').count() == 1, 'siclo tra i pesi')
+    pill(pg, 'siclo')
+    eq(pressed(pg), 'siclo', 'siclo scelto')
+    eq(pg.inner_text('#pane .st-mc-seg button[aria-pressed="true"]'), 'Pesi', 'la scheda resta Pesi')
+    num(pg, '20')
+    check('11,4' in big(pg).replace('.', ',') or '228' in big(pg), 'venti sicli ≈ 228 g: ' + big(pg))
+    cat(pg, 'Monete')
+    check(pg.locator('#pane .st-mc-pill:text-is("siclo")').count() == 1, 'siclo anche tra le monete')
