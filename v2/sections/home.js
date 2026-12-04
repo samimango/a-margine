@@ -10,6 +10,7 @@ import {names, counts, SECTIONS, fmtRef} from '../core/bible.js';
 import {segmented, closeSheet} from '../ui.js';
 import * as dati from '../studio/dati.js';
 import {alerts, liveStatus} from '../syncui.js';
+import * as offline from '../offline.js';
 
 const THEME_OPTIONS = [['light', 'Chiaro'], ['paper', 'Seppia'], ['dark', 'Scuro']];
 const loaded = new Set();
@@ -23,6 +24,7 @@ function css() {
 export function mount(el, ctx) {
   css();
   el.replaceChildren(build(ctx));
+  offline.resume();   // un download di Bibbia offline interrotto riprende quando si torna qui
 }
 
 function build(ctx) {
@@ -128,9 +130,11 @@ function settings(ctx) {
   }, themeName);
   const account = row('Account Google', api.isConfigured() ? 'Le note si sincronizzano' : 'Le note restano su questo dispositivo', () => ctx.openConnect(),
     api.isConfigured() ? 'Collegato' : 'Non collegato');
+  const offRow = row('Bibbia offline', 'Per leggere e cercare senza rete', () => offline.openSheet(ctx.ui.sheet), offline.statusText());
+  offline.bindStatus(offRow.querySelector('.hm-row-v'));
   const aspetto = row('Aspetto della lettura', 'Carattere, dimensione, margini', () => ctx.openAa());
   const credits = h('p', {class: 'hm-credits', text: 'Testo: Riveduta 2020 © ADI-Media, da LaParola.net. Riferimenti: OpenBible.info (CC BY 4.0). Luoghi: OpenBible.info, Bible Geocoding Data. Mappe: Biblica, CC BY-SA 4.0.'});
   /* stato di sincronizzazione sotto l’account (riga discreta) e avvisi di conflitti / note non salvate */
   const status = liveStatus(h('p', {class: 'hm-sync', 'aria-live': 'polite'}));
-  return h('div', {}, group([themeRow, account, aspetto]), status, alerts(id => ctx.openNote(id)), credits);
+  return h('div', {}, group([themeRow, account, offRow, aspetto]), status, alerts(id => ctx.openNote(id)), credits);
 }
