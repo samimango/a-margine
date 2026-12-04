@@ -16,8 +16,18 @@ def _make_handler(srv):
 harness.make_handler = _make_handler
 
 
+def start(env, dev, **kw):
+    """Apre la v2 sul lettore: all'avvio si apre la Home, quindi si tocca Bibbia (un tocco)"""
+    kw.pop('wait', None)
+    pg = env.new(dev, wait=None, **kw)
+    pg.wait_for_selector('#text .v', state='attached')
+    pg.click('#tabs [data-sec="bibbia"]')
+    pg.wait_for_selector('#text .v')
+    pg.wait_for_timeout(250)
+    return pg
+
 def v2(env, dev, storage=None, **kw):
-    return env.new(dev, storage=storage, url='/v2/', wait='#text .v', **kw)
+    return start(env, dev, storage=storage, url='/v2/', **kw)
 
 def tap_verse(pg, n):
     """Tocco al centro del primo rettangolo del versetto n (i versetti vanno a capo)"""
@@ -181,7 +191,7 @@ OLD_LINK = 'https://samimango.github.io/a-margine/#setup=' + quote(GAS_URL + '|'
 @test()
 def test_v2_collega_da_link_setup(env, dev):
     """Link «#setup=» della vecchia app: salvato, indirizzo ripulito, capitolo dal servizio"""
-    pg = env.new(dev, configured=False, url='/v2/' + OLD_LINK[OLD_LINK.index('#'):], wait='#text .v')
+    pg = start(env, dev, configured=False, url='/v2/' + OLD_LINK[OLD_LINK.index('#'):], wait='#text .v')
     check(ls(pg, 'margine.api') is not None, 'configurazione salvata dal link')
     eq(lsj(pg, 'margine.api', {}).get('key'), KEY, 'chiave salvata come nella vecchia app')
     eq(pg.evaluate('location.hash'), '', 'l’indirizzo è ripulito')
@@ -191,7 +201,7 @@ def test_v2_collega_da_link_setup(env, dev):
 
 @test()
 def test_v2_collega_incolla_link(env, dev):
-    pg = env.new(dev, configured=False, url='/v2/', wait='#text .v')
+    pg = start(env, dev, configured=False, url='/v2/', wait='#text .v')
     check(pg.is_visible('#conn'), 'riga «Non collegato a Google» in cima')
     pg.click('#conn'); pg.wait_for_selector('.panel input[aria-label="Link di collegamento"]')
     pg.fill('.panel input[aria-label="Link di collegamento"]', OLD_LINK)
@@ -206,7 +216,7 @@ def test_v2_collega_incolla_link(env, dev):
 
 @test()
 def test_v2_collega_campi_separati_e_chiave_errata(env, dev):
-    pg = env.new(dev, configured=False, url='/v2/', wait='#text .v')
+    pg = start(env, dev, configured=False, url='/v2/', wait='#text .v')
     pg.click('#conn'); pg.wait_for_selector('.panel input[aria-label="Chiave"]')
     pg.fill('.panel input[aria-label="Indirizzo del Web App"]', GAS_URL)
     pg.fill('.panel input[aria-label="Chiave"]', 'chiave-sbagliata-000')
@@ -222,7 +232,7 @@ def test_v2_collega_campi_separati_e_chiave_errata(env, dev):
 
 @test()
 def test_v2_collega_link_non_valido(env, dev):
-    pg = env.new(dev, configured=False, url='/v2/', wait='#text .v')
+    pg = start(env, dev, configured=False, url='/v2/', wait='#text .v')
     pg.click('#conn'); pg.wait_for_selector('.panel input[aria-label="Link di collegamento"]')
     pg.fill('.panel input[aria-label="Link di collegamento"]', 'https://example.com/pagina')
     pg.click('.panel button:has-text("Collega")')
@@ -232,7 +242,7 @@ def test_v2_collega_link_non_valido(env, dev):
 
 @test()
 def test_v2_account_google_nel_foglio_aa(env, dev):
-    pg = env.new(dev, configured=False, url='/v2/', wait='#text .v')
+    pg = start(env, dev, configured=False, url='/v2/', wait='#text .v')
     pg.click('#btn-aa'); pg.wait_for_timeout(260)
     pg.click('.panel .row:has-text("Account Google")'); pg.wait_for_timeout(260)
     eq(pg.inner_text('#sheet .sheet-head h2'), 'Collega Google', 'dal foglio Aa si apre «Collega Google»')

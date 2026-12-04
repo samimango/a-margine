@@ -3,7 +3,8 @@
    Cache propria («bibbia-studio-…»), separata da quella dell'app «A margine» che sta nella radice del sito. */
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'ui.js', 'parole.js', 'xref.js',
   'core/store.js', 'core/notes.js', 'core/chapters.js', 'core/api.js', 'core/sync.js', 'core/theme.js', 'core/accent.js', 'core/bible.js', 'core/covers.js', 'core/bus.js', 'core/dom.js',
-  'editor.js', 'picker.js', 'sections.css', 'sections/cerca.js', 'sections/quaderno.js'];
+  'editor.js', 'picker.js', 'sections.css', 'sections/cerca.js', 'sections/quaderno.js',
+  'sections/home.js', 'sections/studio.js', 'studio/dati.js', 'studio/schede.js', 'studio/atlante.js', 'sections-studio.css'];
 /* Dati caricati al bisogno (parole spiegate e riferimenti incrociati): salvati a riposo, dopo il primo uso */
 const LAZY = ['data/measures.json', 'data/places.json', 'data/people.json', ...Array.from({length: 66}, (_, i) => 'data/xref/' + i + '.json')];
 const CACHE_PREFIX = 'bibbia-studio-';

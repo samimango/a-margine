@@ -8,9 +8,10 @@ import * as api from './core/api.js';
 import * as sync from './core/sync.js';
 import * as theme from './core/theme.js';
 import * as accent from './core/accent.js';
-import {names, counts, bookStyle, colorNames, step, fmtRef} from './core/bible.js';
+import {names, counts, bookStyle, colorNames, step, fmtRef, parseRef, SECTIONS} from './core/bible.js';
 import {on} from './core/bus.js';
 import {icon, setIcon, toast, openSheet, closeSheet, segmented} from './ui.js';
+
 import * as parole from './parole.js';
 import * as xref from './xref.js';
 import * as editor from './editor.js';
@@ -31,6 +32,7 @@ const TEXT = {};                        // «libro.cap.vers» → testo di tutti
 const idOf = (b, c, n) => b + '.' + c + '.' + n;
 const verseTextOf = (b, c, n) => TEXT[idOf(b, c, n)] ?? chapters.textOf(idOf(b, c, n)) ?? '';
 let navSeq = 0, tail = null, lastY = 0, barsOff = false, expanded = false, returnTo = null, posTimer = 0, trackRaf = 0;
+let pendingV = 0;                       // versetto da raggiungere quando il lettore torna visibile
 let sec = 'bibbia', readerY = 0;          // sezione visibile e posizione della lettura quando si è in un'altra sezione
 let sel = new Set(), selKey = null, moreObs = null;
 const readSections = new Set();
@@ -211,8 +213,9 @@ async function go(b, c, v = 1, {keepReturn = false} = {}) {
   observeMore();
   updateRef();
   const target = v > 1 ? $('text').querySelector(`.v[data-n="${v}"]`) : null;
-  if (target) target.scrollIntoView({block: 'start'});
-  else window.scrollTo(0, 0);
+  pendingV = sec === 'bibbia' ? 0 : v > 1 ? v : 0;
+  if (target && sec === 'bibbia') target.scrollIntoView({block: 'start'});
+  else if (sec === 'bibbia') window.scrollTo(0, 0);
   lastY = window.scrollY;
   savePos();
 }
@@ -480,6 +483,7 @@ function openEditorForSelection() {
 }
 
 /* ---------- Parole spiegate ---------- */
+const STUDIO_KIND = {misure: 'misura', monete: 'misura', luoghi: 'luogo', personaggi: 'personaggio'};
 function openWord(span) {
   const word = span.textContent;
   const hit = parole.segments(word).find(x => typeof x !== 'string');
@@ -493,6 +497,9 @@ function openWord(span) {
       const bb = document.createElement('p'); bb.textContent = v;
       row.append(a, bb); body.append(row);
     }
+    const more = document.createElement('button'); more.className = 'pill'; more.textContent = 'Approfondisci in Studio';
+    more.addEventListener('click', () => { closeSheet(true); showSection('studio', {kind: STUDIO_KIND[hit.type], id: hit.entry.id}); });
+    body.append(more);
   }});
 }
 
@@ -653,17 +660,13 @@ function bind() {
   $('conn').addEventListener('click', openConnect);
 }
 
-/* ---------- Sezioni: barra in basso (telefono) o colonna a sinistra (PC) ---------- */
-const SECTIONS = {home: {title: 'Home', fase: 6}, studio: {title: 'Studio', fase: 4}};
-/* Sezioni con modulo (v2/sections/<nome>.js): montate in #sec-root con mount(el, ctx) */
-const MODULE_SECTIONS = new Set(['cerca', 'quaderno']);
+/* ---------- Sezioni: barra in basso (telefono) o colonna a sinistra (PC) ----------
+   Ogni sezione è un modulo ./sections/<id>.js con mount(el, ctx, params), caricato al primo uso.
+   Se il modulo manca o non si carica, si mostra «In costruzione». Tutte montano in #pane. */
+const SECTION_LABEL = {home: 'Home', cerca: 'Cerca', quaderno: 'Quaderno', studio: 'Studio'};
+const SECTION_READY = new Set(['home', 'cerca', 'quaderno', 'studio']);
 const OLD_APP = '../';                  // la vecchia app non ha indirizzi per schermata: si apre la sua pagina iniziale
-const secCtx = {
-  openRef: (b, c, v) => openFromSection(b, c, v),
-  notes, store, chapters, api, sync, bus: {on},
-  ui: {sheet: openSheet, closeSheet, toast},
-  editor,
-};
+let secSeq = 0;
 /* Apre un passo dal lettore o da una sezione: torna al lettore, scorre al versetto e lo evidenzia */
 function openFromSection(b, c, v) {
   if (sec !== 'bibbia') showSection('bibbia');
@@ -675,40 +678,55 @@ function flash(v) {
   t.classList.add('flash');
   setTimeout(() => t.classList.remove('flash'), 1600);
 }
-async function mountSection(name) {
-  const root = $('sec-root');
-  root.replaceChildren();
-  try {
-    const mod = await import('./sections/' + name + '.js');
-    if (sec !== name) return;
-    mod.mount(root, secCtx);
-  } catch (err) {
-    console.error('sezione ' + name, err);
-    if (sec === name) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Questa sezione non si apre adesso. Riprova fra poco.'; root.append(p); }
-  }
-}
-function showSection(name) {
-  if (name === sec) return;
+async function showSection(name, params) {
+  if (name === sec && !params) return;
+  const seq = ++secSeq;
   if (sec === 'bibbia') readerY = window.scrollY;
   sec = name;
   clearSel(); closeSheet(true); editor.close();
   document.body.dataset.sec = name;
   for (const b of $('tabs').querySelectorAll('[data-sec]')) { if (b.dataset.sec === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
-  const info = SECTIONS[name];
-  const modular = MODULE_SECTIONS.has(name);
-  $('sec-root').hidden = !modular;
-  $('pane').hidden = name === 'bibbia' || modular;
-  if (modular) mountSection(name);
-  else if (info) {
-    $('pane-title').textContent = info.title;
-    $('pane-note').textContent = 'In costruzione — arriva nella fase ' + info.fase + '.';
-    $('pane-open').href = OLD_APP;
-    $('pane-open').hidden = false;
-  }
-  if (name === 'bibbia') { window.scrollTo(0, readerY); lastY = readerY; }
-  else window.scrollTo(0, 0);
   setBars(true);
+  const pane = $('pane');
+  if (name === 'bibbia') {
+    pane.hidden = true; pane.classList.remove('sec-root'); pane.replaceChildren();
+    // il versetto da raggiungere è stato cercato mentre il lettore era nascosto: qui si va a lui
+    const t = pendingV ? $('text').querySelector(`.v[data-n="${pendingV}"]`) : null;
+    pendingV = 0;
+    if (t) t.scrollIntoView({block: 'start'}); else window.scrollTo(0, readerY);
+    lastY = window.scrollY; readerY = window.scrollY;
+    return;
+  }
+  pane.hidden = false;
+  pane.classList.add('sec-root');
+  window.scrollTo(0, 0);
+  // le sezioni pronte; una sezione in arrivo si aggiunge qui quando il suo file è sul sito
+  const mod = SECTION_READY.has(name) ? await import('./sections/' + name + '.js').catch(err => { console.error('sezione ' + name, err); return null; }) : null;
+  if (seq !== secSeq) return;
+  if (mod) { mod.mount(pane, ctx, params); return; }
+  const wrap = document.createElement('div'); wrap.className = 'st-root';
+  const t = document.createElement('h1'); t.className = 'st-h1'; t.textContent = SECTION_LABEL[name] || name;
+  const p = document.createElement('p'); p.className = 'pane-note'; p.textContent = 'In costruzione.';
+  wrap.append(t, p);
+  pane.replaceChildren(wrap);
 }
+
+/* Ciò che le sezioni possono usare: navigazione verso il lettore, fogli, dati del nucleo (sola lettura o tramite le loro funzioni) */
+const ctx = {
+  openRef: (b, c, v = 1) => openFromSection(b, c, v),
+  openNote: id => {
+    const [b, c, f] = id.split('.').map(Number), [, t] = notes.bounds(id);
+    showSection('bibbia');
+    go(b, c, f).then(() => editor.open({id, b, c, from: f, to: t}));
+  },
+  openStudio: (kind, id) => showSection('studio', {kind, id}),
+  openConnect, openAa,
+  showSection: name => showSection(name),
+  editor, bus: {on},
+  notes, store, api, sync, chapters, theme,
+  bible: {names, counts, fmtRef, parseRef, SECTIONS},
+  ui: {sheet: openSheet, closeSheet, toast, segmented},
+};
 
 /* ---------- Collegamento a Google (stessi dati e stessa logica dell'app «A margine») ---------- */
 const paintConn = () => { $('conn').hidden = api.isConfigured(); };
@@ -790,14 +808,12 @@ async function start() {
   setIcon($('btn-hist'), 'clock');
   document.querySelectorAll('[data-ico]').forEach(n => setIcon(n, n.dataset.ico, n.classList.contains('ti') ? 24 : 18));
   buildDots();
-  const root = document.createElement('section');
-  root.id = 'sec-root'; root.className = 'pane sec-root'; root.hidden = true;
-  $('pane').after(root);
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'sections.css';
   document.head.append(css);
   bind();
   applyLook();
   paintConn();
+  showSection('home');
   await parole.ensure();
   const [b, c, v] = notes.pos();
   S.b = b; S.c = c; S.v = v;
