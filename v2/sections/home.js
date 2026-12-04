@@ -1,0 +1,133 @@
+/* Sezione Home (si apre all'avvio): Riprendi la lettura, ultime meditazioni, libreria, ultimi approfondimenti, impostazioni.
+   mount(el, ctx). Niente versetto del giorno né suggerimenti. */
+import {h} from '../core/dom.js';
+import * as notes from '../core/notes.js';
+import * as chapters from '../core/chapters.js';
+import * as api from '../core/api.js';
+import * as theme from '../core/theme.js';
+import {cover} from '../core/covers.js';
+import {names, counts, SECTIONS, fmtRef} from '../core/bible.js';
+import {segmented, closeSheet} from '../ui.js';
+import * as dati from '../studio/dati.js';
+
+const THEME_OPTIONS = [['light', 'Chiaro'], ['paper', 'Seppia'], ['dark', 'Scuro']];
+const loaded = new Set();
+function css() {
+  const href = new URL('../sections-studio.css', import.meta.url).href;
+  if (loaded.has(href)) return;
+  loaded.add(href);
+  const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.append(l);
+}
+
+export function mount(el, ctx) {
+  css();
+  el.replaceChildren(build(ctx));
+}
+
+function build(ctx) {
+  const root = h('div', {class: 'st-root hm'});
+  const today = new Date().toLocaleDateString('it-IT', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+  root.append(
+    h('header', {class: 'hm-head'},
+      h('p', {class: 'hm-date', text: today}),
+      h('h1', {class: 'hm-title', text: 'Home'})),
+    section('Riprendi la lettura', resume(ctx)),
+    section('Ultime meditazioni', meditations(ctx)),
+    section('Libreria', library(ctx)),
+    section('Ultimi approfondimenti', recentStudy(ctx)),
+    section('Impostazioni', settings(ctx)));
+  return root;
+}
+
+const section = (title, body) => h('section', {class: 'hm-sec'}, h('h2', {class: 'hm-sec-t', text: title}), body);
+const group = items => h('div', {class: 'hm-group'}, items);
+function row(title, sub, onTap, value) {
+  return h('button', {class: 'hm-row', type: 'button', on: {click: onTap}},
+    h('span', {class: 'hm-row-main'}, h('span', {class: 'hm-row-t', text: title}), sub ? h('span', {class: 'hm-row-s', text: sub}) : null),
+    value ? h('span', {class: 'hm-row-v', text: value}) : null,
+    h('span', {class: 'chev', 'aria-hidden': 'true'}));
+}
+const quiet = text => h('p', {class: 'hm-quiet', text});
+
+/* ---------- Riprendi la lettura ---------- */
+function resume(ctx) {
+  const [b, c, v] = notes.pos();
+  const card = h('button', {class: 'hm-resume', type: 'button', 'aria-label': 'Riprendi da ' + names[b] + ' ' + c, on: {click: () => ctx.openRef(b, c, v)}});
+  const title = h('span', {class: 'hm-resume-t', text: names[b] + ' ' + c});
+  const verse = h('span', {class: 'hm-resume-v'});
+  const readSoFar = Object.keys(notes.readMap()).filter(k => k.startsWith(b + '.')).length;
+  const pct = Math.min(100, Math.round(readSoFar / counts[b] * 100));
+  const bar = h('span', {class: 'hm-bar', role: 'progressbar', 'aria-label': 'Avanzamento del libro', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct)},
+    h('span', {class: 'hm-bar-in', style: {width: pct + '%'}}));
+  const count = h('span', {class: 'hm-resume-s', text: readSoFar + ' di ' + counts[b] + ' capitoli letti'});
+  card.append(title, verse, bar, count);
+  chapters.cached(b, c).then(m => {
+    if (!m) return;
+    const first = Object.entries(m).filter(([id]) => id.startsWith(b + '.' + c + '.'))
+      .sort(([x], [y]) => Number(x.split('.')[2]) - Number(y.split('.')[2]))[0];
+    if (first && first[1]) verse.textContent = first[1].length > 120 ? first[1].slice(0, 120) + '…' : first[1];
+  }).catch(() => {});
+  return card;
+}
+
+/* ---------- Ultime meditazioni (le tre più recenti) ---------- */
+function meditations(ctx) {
+  const list = notes.noteIds()
+    .map(id => ({id, rec: notes.record(id)}))
+    .sort((x, y) => (y.rec.t || 0) - (x.rec.t || 0))
+    .slice(0, 3);
+  if (!list.length) return quiet('Nessuna meditazione ancora. Nel lettore tocca un versetto e scegli «Meditazione».');
+  return group(list.map(({id, rec}) => {
+    const [bk, ch] = id.split('.').map(Number);
+    const [f, t] = notes.bounds(id);
+    const txt = rec.note || '';
+    return h('button', {class: 'hm-row', type: 'button', on: {click: () => ctx.openNote(id)}},
+      h('span', {class: 'hm-row-main'},
+        h('span', {class: 'hm-row-t', text: fmtRef({book: bk, ch, v1: f, v2: t})}),
+        h('span', {class: 'hm-row-s', text: txt.length > 90 ? txt.slice(0, 90) + '…' : txt})),
+      h('span', {class: 'chev', 'aria-hidden': 'true'}));
+  }));
+}
+
+/* ---------- Libreria: fila di copertine, poi tutti i libri ---------- */
+function library(ctx) {
+  const strip = h('div', {class: 'hm-covers'});
+  for (let b = 0; b < names.length; b++) {
+    strip.append(h('button', {class: 'hm-cov', type: 'button', 'aria-label': names[b], on: {click: () => ctx.openRef(b, 1, 1)}},
+      cover(b, {w: 64, h: 90, title: false})));
+  }
+  const all = h('button', {class: 'hm-all', type: 'button', text: 'Tutti i libri', on: {click: () => allBooks(ctx)}});
+  return h('div', {}, strip, all);
+}
+function allBooks(ctx) {
+  ctx.ui.sheet({title: 'Tutti i libri', build: ({body}) => {
+    for (const s of SECTIONS) {
+      const items = [];
+      for (let b = s.from; b <= s.to; b++) items.push(row(names[b], counts[b] + ' capitoli', () => { closeSheet(true); ctx.openRef(b, 1, 1); }));
+      body.append(h('p', {class: 'hm-group-l', text: s.label}), group(items));
+    }
+  }});
+}
+
+/* ---------- Ultimi approfondimenti (da margine.v2.studio.recenti) ---------- */
+const KIND_LABEL = {luogo: 'Luogo', personaggio: 'Personaggio', misura: 'Misura', libro: 'Libro'};
+function recentStudy(ctx) {
+  const list = dati.recents();
+  if (!list.length) return quiet('Le schede che apri in Studio compaiono qui.');
+  return group(list.map(r => row(r.title, KIND_LABEL[r.kind] || '', () => ctx.openStudio(r.kind, r.id))));
+}
+
+/* ---------- Impostazioni: tema, account Google, aspetto della lettura, crediti ---------- */
+function settings(ctx) {
+  const themeName = THEME_OPTIONS.find(([k]) => k === theme.currentTheme())?.[1] || 'Chiaro';
+  const themeRow = row('Tema', '', () => {
+    ctx.ui.sheet({title: 'Tema', build: ({body}) => {
+      body.append(segmented(THEME_OPTIONS, theme.currentTheme(), v => theme.setTheme(v), 'Tema'));
+    }});
+  }, themeName);
+  const account = row('Account Google', api.isConfigured() ? 'Le note si sincronizzano' : 'Le note restano su questo dispositivo', () => ctx.openConnect(),
+    api.isConfigured() ? 'Collegato' : 'Non collegato');
+  const aspetto = row('Aspetto della lettura', 'Carattere, dimensione, margini', () => ctx.openAa());
+  const credits = h('p', {class: 'hm-credits', text: 'Testo: Riveduta 2020 © ADI-Media, da LaParola.net. Riferimenti: OpenBible.info (CC BY 4.0). Luoghi: OpenBible.info, Bible Geocoding Data. Mappe: Biblica, CC BY-SA 4.0.'});
+  return h('div', {}, group([themeRow, account, aspetto]), credits);
+}
