@@ -11,6 +11,8 @@ import * as api from './core/api.js';
 import {names, lapRef} from './core/bible.js';
 import {byId} from './traduzioni.js';
 
+/* versione del parser: le voci salvate con un parser precedente (senza titoli della Riveduta 2020) si rileggono */
+export const PARSER = 2;
 const K_TIT = 'margine.v2.titoli';
 const DB = 'margine-v2-titoli', STORE = 'titoli';
 const base = new URL('./data/bibbie/', import.meta.url);
@@ -37,6 +39,16 @@ export function parseTitles(html, book, ch) {
   };
   const isCandidate = el => /^H[1-6]$/.test(el.tagName) || VERSE_RX.test(el.getAttribute('class') || '') || VERSE_RX.test(el.id || '');
   const hasVerse = el => [...el.querySelectorAll('strong')].some(isVerseMark);
+  /* Riveduta 2020 su LaParola: il titolo è un <i> all'inizio di un <p>, seguito da <br> e dalla riga dei paralleli «(Matteo 3:13-17; …)».
+     Il corsivo dentro i versetti (citazioni) ha testo prima di sé nel paragrafo, quindi non conta. */
+  const blank = n => n.nodeType === 3 && !n.textContent.trim();
+  const isSectionItalic = el => {
+    if (el.tagName !== 'I' || !el.parentElement || el.parentElement.tagName !== 'P') return false;
+    let p = el.previousSibling; while (p && blank(p)) p = p.previousSibling;
+    if (p) return false;
+    let n = el.nextSibling; while (n && blank(n)) n = n.nextSibling;
+    return Boolean(n && n.nodeType === 1 && n.tagName === 'BR');
+  };
   let pending = [];
   const visit = el => {
     for (const node of el.childNodes) {
@@ -45,6 +57,11 @@ export function parseTitles(html, book, ch) {
       if (isVerseMark(node)) {
         const id = book + '.' + ch + '.' + Number(node.textContent.trim());
         if (pending.length) { (result[id] ||= []).push(...pending); pending = []; }
+        continue;
+      }
+      if (isSectionItalic(node)) {
+        const t = clean(node.textContent);
+        if (t && !pending.includes(t)) pending.push(t);
         continue;
       }
       if (isCandidate(node) && !hasVerse(node)) {
@@ -77,7 +94,7 @@ async function idbGet(key) {
   return new Promise(resolve => {
     try {
       const req = db.transaction(STORE).objectStore(STORE).get(key);
-      req.onsuccess = () => resolve(req.result && req.result.titoli ? req.result.titoli : null);
+      req.onsuccess = () => resolve(req.result && req.result.p === PARSER && req.result.titoli ? req.result.titoli : null);
       req.onerror = () => resolve(null);
     } catch { resolve(null); }
   });
@@ -85,7 +102,7 @@ async function idbGet(key) {
 async function idbPut(key, titoli) {
   const db = await open();
   if (!db) return;
-  try { db.transaction(STORE, 'readwrite').objectStore(STORE).put({titoli, salvato: Date.now()}, key); } catch { /* ok */ }
+  try { db.transaction(STORE, 'readwrite').objectStore(STORE).put({titoli, p: PARSER, salvato: Date.now()}, key); } catch { /* ok */ }
 }
 
 /* ---- Caricamento e lettura sincrona ---- */

@@ -1,0 +1,7 @@
+/* Novità dell'ultimo rilascio (la versione stessa si legge dal nome della cache in sw.js: una sola fonte).
+   Va aggiornato a ogni pubblicazione insieme a VERSION in sw.js. */
+export const NOTES = [
+  'Sopratitoli della Riveduta 2020 (es. Luca 3: «Il battesimo di Gesù»), anche nei capitoli già letti.',
+  'Bibbia offline: sospesa quando esci dall’app, riprende da sola; «Pronta offline» solo con tutti i capitoli.',
+  'Misure: siclo e bekà anche tra i pesi; il numero si scrive toccandolo.',
+];

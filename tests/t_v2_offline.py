@@ -331,3 +331,14 @@ def test_offline_sospeso_e_ripreso(env, dev):
     from collections import Counter
     dup = [k for k, v in Counter(refs).items() if v > 1]
     check(len(dup) <= 1, 'riscaricati: ' + str(dup) + ' su ' + str(len(refs)))
+
+
+@test('phone')
+def test_versione_e_novita(env, dev):
+    """Aa › Account › «Versione e novità» apre il foglio con la versione e l'elenco delle novità"""
+    srv = fixture_srv(env)
+    pg = base.start(env, dev, srv=srv, url='/v2/', storage=DARK)
+    pg.click('#btn-aa'); pg.wait_for_selector('#sheet .panel')
+    pg.click('#sheet .row:has-text("Versione e novità")'); pg.wait_for_selector('#sheet .sheet-body li')
+    check(pg.locator('#sheet .sheet-body li').count() >= 3, 'novità elencate')
+    check('Versione' in pg.inner_text('#sheet .sheet-body'), 'versione indicata')

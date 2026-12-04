@@ -139,3 +139,16 @@ def test_titoli_tema_scuro(env, dev):
     pg.wait_for_selector('#text .sopra'); pg.wait_for_timeout(200)
     eq(len(sopra(pg)), 3, 'tre titoli anche in scuro')
     demo(pg, 'titoli-scuro-390x844')
+
+
+LC3 = ('<div id="brano"><!-- RESULT ITEM START --><h1>Luca 3</h1><p><i>La predicazione di Giovanni il battista</i><br />'
+       '(Matteo 3:1-12; Marco 1:1-8)<br /><strong>1</strong>&nbsp;Nel quindicesimo anno <br /><strong>4</strong>&nbsp;come sta scritto: <i>«Voce di uno che grida»</i> <br />'
+       '<strong>20</strong>&nbsp;aggiunse questo. <br /></p><p><i>Il battesimo di Gesù</i><br />(Matteo 3:13-17)<br /><strong>21</strong>&nbsp;Or avvenne.<br /></p></div>')
+
+
+@test()
+def test_titoli_riveduta_2020_corsivo_a_inizio_paragrafo(env, dev):
+    """Riveduta 2020 (LaParola): il titolo è un <i> a inizio <p> seguito da <br>; il corsivo di una citazione dentro il versetto non è un titolo"""
+    pg = base.v2(env, dev)
+    res = pg.evaluate('h=>import("/v2/titoli.js").then(m=>m.parseTitles(h, 41, 3))', LC3)
+    eq(res, {'41.3.1': ['La predicazione di Giovanni il battista'], '41.3.21': ['Il battesimo di Gesù']}, 'due titoli, nessuna citazione')

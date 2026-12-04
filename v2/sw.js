@@ -3,7 +3,7 @@
    Cache propria («bibbia-studio-…»), separata da quella dell'app «A margine» che sta nella radice del sito. */
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'ui.js', 'parole.js', 'xref.js',
   'core/store.js', 'core/notes.js', 'core/chapters.js', 'core/api.js', 'core/sync.js', 'core/theme.js', 'core/accent.js', 'core/bible.js', 'core/covers.js', 'core/bus.js', 'core/dom.js',
-  'editor.js', 'syncui.js', 'picker.js', 'titoli.js', 'offline.js', 'sections.css', 'sections/cerca.js', 'sections/quaderno.js',
+  'editor.js', 'syncui.js', 'picker.js', 'titoli.js', 'offline.js', 'version.js', 'sections.css', 'sections/cerca.js', 'sections/quaderno.js',
   'sections/home.js', 'sections/studio.js', 'studio/dati.js', 'studio/schede.js', 'studio/atlante.js', 'sections-studio.css',
   'traduzioni.js', 'traduzioni.css', 'features/mondo-atlante.js', 'features/mondo-mappa.js', 'features/mondo-geo.js', 'features/mondo-terra.js', 'features/mondo-terra-levante.js',
   'css/f-atlante.css', 'css/f-mondo.css', 'data/books.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'studio/interlineare.js', 'studio/interlineare.css'];
@@ -13,7 +13,7 @@ const LAZY = ['data/measures.json', 'data/places.json', 'data/people.json', ...A
 const CACHE_PREFIX = 'bibbia-studio-';
 /* VERSION: data e ora del rilascio. Va aggiornata a ogni pubblicazione: cambia il nome della cache e i telefoni
    scaricano i file nuovi (l'hash di questo file non basta, perché app.js e gli altri moduli cambiano da soli). */
-const VERSION = '2026-12-04-6';
+const VERSION = '2026-12-04-8';
 const version = () => CACHE_PREFIX + VERSION;
 self.addEventListener('install', e => {
   e.waitUntil((async () => {

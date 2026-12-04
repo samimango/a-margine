@@ -17,6 +17,7 @@ import * as tr from './traduzioni.js';
 import * as xref from './xref.js';
 import * as titoli from './titoli.js';
 import * as offline from './offline.js';
+import {NOTES} from './version.js';
 import * as editor from './editor.js';
 import {alerts, liveStatus} from './syncui.js';
 import {openPicker, openLibrary} from './picker.js';
@@ -721,7 +722,13 @@ function openAa() {
     offRow.append(offName, offVal, icon('right'));
     offline.bindStatus(offVal);
     offRow.addEventListener('click', () => offline.openSheet(openSheet));
-    acc.append(al, row, offRow, liveStatus(document.createElement('p')));
+    const verRow = rowBtn(); verRow.classList.add('sw');
+    const verName = document.createElement('span'); verName.className = 'grow'; verName.textContent = 'Versione e novità';
+    const verVal = document.createElement('span'); verVal.className = 'dim'; verVal.textContent = '…';
+    verRow.append(verName, verVal, icon('right'));
+    appVersion().then(v => { verVal.textContent = v || 'sconosciuta'; });
+    verRow.addEventListener('click', () => showNews());
+    acc.append(al, row, offRow, verRow, liveStatus(document.createElement('p')));
     body.append(acc);
     const credit = document.createElement('p'); credit.className = 'credits';
     credit.textContent = 'Testo: Riveduta 2020 © ADI-Media, da LaParola.net. Riferimenti: OpenBible.info (CC BY 4.0). Luoghi: OpenBible.info, Bible Geocoding Data.';
@@ -1225,7 +1232,28 @@ async function start() {
       tryReload();
     });
     navigator.serviceWorker.register('./sw.js').catch(() => { /* senza service worker si legge lo stesso */ });
+    setTimeout(announceUpdate, 2500);
   }
+}
+/* Versione in uso: dal nome della cache del service worker (bibbia-studio-<versione>) */
+async function appVersion() {
+  try { const k = (await caches.keys()).filter(x => x.startsWith('bibbia-studio-')).sort().pop(); return k ? k.slice('bibbia-studio-'.length) : ''; } catch { return ''; }
+}
+async function showNews() {
+  const v = await appVersion();
+  openSheet({title: 'Novità', build: ({body}) => {
+    const p = document.createElement('p'); p.className = 'dim'; p.textContent = 'Versione ' + (v || 'sconosciuta');
+    const ul = document.createElement('ul');
+    for (const n of NOTES) { const li = document.createElement('li'); li.textContent = n; ul.append(li); }
+    body.append(p, ul);
+  }});
+}
+/* Dopo un aggiornamento mostra le novità una volta */
+async function announceUpdate() {
+  const v = await appVersion(); if (!v) return;
+  const seen = store.get('margine.v2.versione');
+  store.set('margine.v2.versione', v);
+  if (seen !== v) setTimeout(showNews, 900);
 }
 let swReloadPending = false;
 function tryReload() { if (swReloadPending && $('editor').hidden) location.reload(); }

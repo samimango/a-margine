@@ -9,7 +9,7 @@ import * as api from './core/api.js';
 import * as chapters from './core/chapters.js';
 import {on, emit} from './core/bus.js';
 import {counts, lapRef} from './core/bible.js';
-import {parseTitles} from './titoli.js';
+import {parseTitles, PARSER} from './titoli.js';
 import {h} from './core/dom.js';
 
 const K = 'margine.v2.offline';
@@ -108,7 +108,7 @@ async function grab(b, c, key) {
   try { text = chapters.parseChapter(html, b, c); } catch (err) { throw Object.assign(err, {skip: true}); }
   const titles = parseTitles(html, b, c);
   await idbPut(CHAP_DB, CHAP_STORE, key, {text, saved: Date.now()});
-  await idbPut(TIT_DB, TIT_STORE, key, {titoli: titles, salvato: Date.now()});
+  await idbPut(TIT_DB, TIT_STORE, key, {titoli: titles, p: PARSER, salvato: Date.now()});
   const mine = ownKeys(); if (!mine.includes(key)) { mine.push(key); store.setJson(KK, mine); }
   return enc(text) + enc(titles);
 }
