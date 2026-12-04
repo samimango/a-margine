@@ -407,7 +407,7 @@ def test_v2_barre_nascoste_nascondono_anche_i_capitoli(env, dev):
     if dev == 'phone':
         check(pg.evaluate('parseFloat(getComputedStyle(document.getElementById("reader")).paddingBottom) >= 115'), 'spazio in fondo al testo sopra barra sezioni e pulsanti')
         pg.evaluate('window.scrollTo(0, 0)'); pg.wait_for_timeout(300)
-        eq(pg.evaluate('getComputedStyle(document.getElementById("btn-prev")).height'), '32px', 'pulsanti più piccoli')
+        eq(pg.evaluate('getComputedStyle(document.getElementById("btn-prev")).height'), '44px', 'pulsanti di 44 px (bersaglio minimo)')
 
 
 @test('phone')

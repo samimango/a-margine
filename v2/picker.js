@@ -6,6 +6,18 @@ import {GENRES, cover} from './core/covers.js';
 import {openSheet, closeSheet, segmented} from './ui.js';
 import {h} from './core/dom.js';
 
+/* «libro capitolo[,versetto]» in fondo al testo: il libro è il gruppo a sinistra (gv 3 → «gv», 1 cor 13 → «1 cor») */
+const REF_TAIL = /^\s*(.*?[^\d\s])\s*(\d{1,3})(?:\s*[,:.]\s*(\d{1,3}))?\s*$/;
+/* Tutti i passi che il testo può indicare: il primo è quello che parseRef sceglie; «Gio 3» dà anche Giobbe 3, Giovanni 3… */
+function refCandidates(term) {
+  const out = [];
+  const push = r => { if (r && !out.some(o => o.book === r.book && o.ch === r.ch && o.v1 === r.v1)) out.push(r); };
+  push(parseRef(term));
+  const m = REF_TAIL.exec(term);
+  if (m) for (const b of matchBooks(m[1], 8)) push(parseRef(names[b] + ' ' + m[2] + (m[3] !== undefined ? ',' + m[3] : '')));
+  return out.slice(0, 5);
+}
+
 /* Apre il selettore. cur = {b, c} della lettura; go(b, c, v) apre il passo; library() apre la libreria. */
 export function openPicker({cur, go, library}) {
   openSheet({title: 'Scegli capitolo', dir: 'top', build: ({body, head}) => {
@@ -44,14 +56,15 @@ export function openPicker({cur, go, library}) {
       list.replaceChildren();
       direct.replaceChildren();
       const term = q.trim();
-      const ref = parseRef(term);
-      if (ref) {
-        direct.append(h('button', {class: 'pk-go', type: 'button', text: 'Vai a ' + fmtRef(ref)}));
-        direct.querySelector('button').addEventListener('click', () => jump(ref.book, ref.ch, ref.v1 ?? 1));
+      for (const ref of refCandidates(term)) {
+        const btn = h('button', {class: 'pk-go', type: 'button', text: 'Vai a ' + fmtRef(ref)});
+        btn.addEventListener('click', () => jump(ref.book, ref.ch, ref.v1 ?? 1));
+        direct.append(btn);
       }
       const filtering = term.length > 0;
-      const ids = filtering ? matchBooks(term, 66) : names.map((_, i) => i);
-      if (filtering && !ids.length) { list.append(h('p', {class: 'pk-empty', text: 'Nessun libro con questo nome.'})); return; }
+      const tail = REF_TAIL.exec(term);
+      const ids = filtering ? matchBooks(tail ? tail[1] : term, 66) : names.map((_, i) => i);
+      if (filtering && !ids.length) { list.append(h('p', {class: 'pk-empty', text: 'Nessun libro trovato'})); return; }
       const sorted = [...ids].sort((a, z) => a - z);
       for (const b of sorted) {
         if (!filtering) {
@@ -66,7 +79,7 @@ export function openPicker({cur, go, library}) {
     input.addEventListener('keydown', e => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
-      const ref = parseRef(input.value);
+      const ref = refCandidates(input.value.trim())[0];
       if (ref) jump(ref.book, ref.ch, ref.v1 ?? 1);
     });
     render('');

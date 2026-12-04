@@ -84,7 +84,8 @@ html[data-theme="dark"] .hit-mark { background: rgba(226, 182, 64, .34); }
 .pk-book .dim { font-variant-numeric: tabular-nums; }
 .pk-chips { padding: 6px 10px 12px; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); }
 .pk-chips .chip { aspect-ratio: 1 / 1; min-height: 44px; }
-.pk-foot { position: sticky; bottom: 0; background: var(--panel); padding: 10px 0 2px; }
+.pk-foot { position: sticky; bottom: 0; background: var(--panel); padding: 10px 0 calc(2px + var(--safe-b)); }
+.pk-list { padding-bottom: calc(var(--hit) + 28px + var(--safe-b)); }   /* in fondo alla lista: spazio per il pulsante Libreria, che resta sopra */
 .pk-lib { display: block; width: 100%; min-height: var(--hit); border-radius: 12px; background: var(--chip); color: var(--accent-text); font-weight: 600; font-size: 16px; }
 
 /* ---- Libreria ---- */

@@ -11,26 +11,20 @@ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'ui.js', 'parole.js', 'x
 /* Dati caricati al bisogno (parole spiegate e riferimenti incrociati): salvati a riposo, dopo il primo uso */
 const LAZY = ['data/measures.json', 'data/places.json', 'data/people.json', ...Array.from({length: 66}, (_, i) => 'data/xref/' + i + '.json')];
 const CACHE_PREFIX = 'bibbia-studio-';
-let versionPromise;
-function version() {
-  return versionPromise || (versionPromise = (async () => {
-    try {
-      const res = await fetch(self.location.href, {cache: 'no-store'});
-      const buf = await crypto.subtle.digest('SHA-1', await res.arrayBuffer());
-      return CACHE_PREFIX + [...new Uint8Array(buf)].slice(0, 6).map(b => b.toString(16).padStart(2, '0')).join('');
-    } catch { return CACHE_PREFIX + 'v1'; }
-  })());
-}
+/* VERSION: data e ora del rilascio. Va aggiornata a ogni pubblicazione: cambia il nome della cache e i telefoni
+   scaricano i file nuovi (l'hash di questo file non basta, perché app.js e gli altri moduli cambiano da soli). */
+const VERSION = '2026-12-04-1';
+const version = () => CACHE_PREFIX + VERSION;
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
-    const cache = await caches.open(await version());
+    await self.skipWaiting();                                   // il nuovo worker non attende la chiusura delle schede
+    const cache = await caches.open(version());
     await Promise.allSettled([...SHELL, ...LAZY].map(u => cache.add(new Request(u, {cache: 'reload'}))));
-    await self.skipWaiting();
   })());
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    const keep = await version();
+    const keep = version();
     for (const k of await caches.keys()) if (k.startsWith(CACHE_PREFIX) && k !== keep) await caches.delete(k);
     await self.clients.claim();
   })());
@@ -47,7 +41,7 @@ self.addEventListener('fetch', e => {
   /* Solo il guscio di questa app: il resto del sito (app «A margine») non passa da qui */
   if (!url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
   e.respondWith((async () => {
-    const cache = await caches.open(await version());
+    const cache = await caches.open(version());
     const key = new Request(url.origin + url.pathname);
     const hit = await cache.match(key, {ignoreSearch: true});
     try {

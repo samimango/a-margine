@@ -20,7 +20,7 @@ import * as editor from './editor.js';
 import {openPicker, openLibrary} from './picker.js';
 
 const $ = id => document.getElementById(id);
-const K_HIST = 'margine.v2.hist', K_FACE = 'margine.v2.face', K_SIZE = 'margine.v2.size', K_LEAD = 'margine.v2.lead', K_MARGIN = 'margine.v2.margin', K_MODE = 'margine.v2.mode', K_CONT = 'margine.v2.cont', K_JUST = 'margine.v2.just';
+const K_SW_RELOAD = 'margine.v2.swReloaded', K_HIST = 'margine.v2.hist', K_FACE = 'margine.v2.face', K_SIZE = 'margine.v2.size', K_LEAD = 'margine.v2.lead', K_MARGIN = 'margine.v2.margin', K_MODE = 'margine.v2.mode', K_CONT = 'margine.v2.cont', K_JUST = 'margine.v2.just';
 const FACES = [['iowan', 'Iowan'], ['georgia', 'Georgia'], ['sys', 'Sistema']];
 const LEADS = [[1.45, 'Stretta'], [1.65, 'Normale'], [1.9, 'Ampia']];
 const MARGINS = [[14, 'Stretti'], [22, 'Normali'], [32, 'Ampi']];
@@ -281,8 +281,7 @@ async function go(b, c, v = 1, {keepReturn = false} = {}) {
   const token = ++navSeq;
   S.b = b; S.c = c; S.v = v;
   if (!keepReturn) hideBack();
-  clearSel();
-  $('text').replaceChildren();
+  clearSel();                                   // il testo vecchio resta a vista finché mount() non ha il capitolo nuovo
   const ok = await mount(b, c, token, false);
   if (token !== navSeq) return;
   if (ok) { notes.addRecent(b, c); remember(b, c); notes.markDay(); }
@@ -311,7 +310,13 @@ async function maybeMore() {
   finally { loadingMore = false; }
   if (token === navSeq && tail.ok && $('more').getBoundingClientRect().top < innerHeight + 300) maybeMore();
 }
-function turn(d) { const s = step(S.b, S.c, d); return s ? go(s[0], s[1], 1) : Promise.resolve(); }
+/* Capitolo precedente/successivo. Il nuovo si legge prima (loadText lo mette in cache): il vecchio resta a vista finché il nuovo è pronto */
+async function turn(d) {
+  const s = step(S.b, S.c, d);
+  if (!s) return;
+  await loadText(s[0], s[1]).catch(() => null);
+  return go(s[0], s[1], 1);
+}
 
 function updateRef() { $('ref-txt').textContent = names[S.b] + ' ' + S.c; }
 function remember(b, c) {
@@ -581,6 +586,34 @@ function newMeditationForSelection() {
 
 /* ---------- Parole spiegate ---------- */
 const STUDIO_KIND = {misure: 'misura', monete: 'misura', luoghi: 'luogo', personaggi: 'personaggio'};
+/* Numeri in cifre o in parole italiane (fino a 999 e «mille»): «trecento» 300, «centoventi» 120, «due» 2 */
+const NUM_UNIT = {uno: 1, una: 1, un: 1, due: 2, tre: 3, quattro: 4, cinque: 5, sei: 6, sette: 7, otto: 8, nove: 9, dieci: 10,
+  undici: 11, dodici: 12, tredici: 13, quattordici: 14, quindici: 15, sedici: 16, diciassette: 17, diciotto: 18, diciannove: 19,
+  venti: 20, trenta: 30, quaranta: 40, cinquanta: 50, sessanta: 60, settanta: 70, ottanta: 80, novanta: 90, cento: 100, mille: 1000};
+const NUM_HUNDRED = {duecento: 200, trecento: 300, quattrocento: 400, cinquecento: 500, seicento: 600, settecento: 700, ottocento: 800, novecento: 900};
+function numberWord(t) {
+  const w = t.toLowerCase().replace(/[’']/g, '');
+  if (/^\d{1,4}$/.test(w)) return Number(w);
+  if (NUM_UNIT[w] !== undefined) return NUM_UNIT[w];
+  if (NUM_HUNDRED[w] !== undefined) return NUM_HUNDRED[w];
+  const m = /^(duecento|trecento|quattrocento|cinquecento|seicento|settecento|ottocento|novecento|cento)(.+)$/.exec(w);
+  if (m) { const rest = NUM_UNIT[m[2]]; return rest !== undefined && rest < 100 ? (NUM_HUNDRED[m[1]] ?? 100) + rest : null; }
+  return null;
+}
+/* Quantità scritta subito prima della parola spiegata (fino a tre parole numeriche di fila), oppure null */
+function quantityBefore(span) {
+  let before = '';
+  for (let n = span.previousSibling; n && before.length < 80; n = n.previousSibling) before = n.textContent + before;
+  if (!before && span.parentElement) before = span.parentElement.previousSibling?.textContent ?? '';
+  const tokens = before.trim().split(/[\s-]+/).filter(Boolean).slice(-3);
+  let sum = null;
+  for (let i = tokens.length - 1; i >= 0; i--) {
+    const v = numberWord(tokens[i]);
+    if (v === null) break;
+    sum = (sum ?? 0) + v;
+  }
+  return sum;
+}
 function openWord(span) {
   const word = span.textContent;
   const hit = parole.segments(word).find(x => typeof x !== 'string');
@@ -595,7 +628,12 @@ function openWord(span) {
       row.append(a, bb); body.append(row);
     }
     const more = document.createElement('button'); more.className = 'pill'; more.textContent = 'Approfondisci in Studio';
-    more.addEventListener('click', () => { closeSheet(true); showSection('studio', {kind: STUDIO_KIND[hit.type], id: hit.entry.id}); });
+    more.addEventListener('click', () => {
+      closeSheet(true);
+      const params = {kind: STUDIO_KIND[hit.type], id: hit.entry.id};
+      if (params.kind === 'misura') params.n = quantityBefore(span) ?? 1;   // «trecento cubiti» → convertitore con 300 cubiti
+      showSection('studio', params);
+    });
     body.append(more);
   }});
 }
@@ -766,6 +804,8 @@ function setupReaderSwipe() {
   text.addEventListener('pointercancel', e => finish(e, true));
 
   async function pageSwipe(d, dx) {
+    const s = step(S.b, S.c, d);
+    if (s) await loadText(s[0], s[1]).catch(() => null);      // il capitolo nuovo è pronto prima che il vecchio esca: mai pagina vuota
     if (reduced()) { await turn(d); text.animate([{opacity: 0}, {opacity: 1}], {duration: 160, easing: 'ease-out'}); return; }
     const out = text.animate([{transform: `translate3d(${dx}px,0,0)`, opacity: 1}, {transform: `translate3d(${-d * 100}%,0,0)`, opacity: 0}], {duration: 180, easing: EASE, fill: 'forwards'});
     await out.finished.catch(() => {});
@@ -839,7 +879,7 @@ function setupPush() {
     const body = root.querySelector(':scope > .st-body');
     return {root, t: body?.querySelector('.st-h1')?.textContent ?? '', bk: root.querySelector(':scope > .st-bar .st-back span:last-child')?.textContent ?? null};
   };
-  new MutationObserver(() => {
+  new MutationObserver(records => {
     const cur = read();
     if (!cur) { prev = null; return; }
     const old = prev;
@@ -851,7 +891,28 @@ function setupPush() {
     else if (cur.t !== old.t) cls = 'pg-fade';
     if (!cls) return;
     for (const n of cur.root.children) { n.classList.remove('pg-push', 'pg-pop', 'pg-fade'); n.classList.add(cls); }
+    if (cls !== 'pg-fade') pageOutGhost(cur.root, records, cls);
   }).observe(pane, {childList: true, subtree: true});
+}
+/* La pagina uscente (tolta dal DOM) scorre via: avanti verso sinistra di un terzo, indietro verso destra, come iOS */
+function pageOutGhost(root, records, cls) {
+  if (reduced()) return;
+  const olds = records.flatMap(x => [...x.removedNodes]).filter(n => n.nodeType === 1 && (n.classList.contains('st-body') || n.classList.contains('st-bar')));
+  if (!olds.length) return;
+  const r = root.getBoundingClientRect();
+  const wrap = document.createElement('div');
+  wrap.className = 'ghost-wrap'; wrap.setAttribute('aria-hidden', 'true');
+  const to = cls === 'pg-push' ? 'translate3d(-30%,0,0)' : 'translate3d(100%,0,0)';
+  for (const o of olds) {
+    const g = o.cloneNode(true);
+    g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    g.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;`;
+    wrap.append(g);
+    const a = g.animate([{transform: 'translate3d(0,0,0)', opacity: 1}, {transform: to, opacity: cls === 'pg-push' ? .4 : 0}], {duration: 280, easing: EASE, fill: 'forwards'});
+    a.finished.catch(() => {});
+  }
+  document.body.append(wrap);
+  setTimeout(() => wrap.remove(), 320);
 }
 
 /* Editor: all'uscita lo schermo scivola via verso destra (l'elemento nascosto non si anima, quindi se ne anima una copia) */
@@ -885,7 +946,7 @@ function bind() {
   $('ref').addEventListener('click', e => { if (lpFired) { lpFired = false; e.stopImmediatePropagation(); e.preventDefault(); return; } openPicker({cur: {b: S.b, c: S.c}, go, library: () => openLibrary({go})}); });
   matchMedia('(min-width: 900px)').addEventListener('change', () => { if (tr.compare()) redraw(); });
   editor.init({
-    onClose: () => { repaint(); renderActions(); },
+    onClose: () => { repaint(); renderActions(); tryReload(); },
     openRef: (b, c, v) => (sec === 'bibbia' ? goRef(b, c, v) : openFromSection(b, c, v)),
   });
   $('btn-aa').addEventListener('click', openAa);
@@ -942,6 +1003,9 @@ function bind() {
   $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) showSection(b.dataset.sec); });
   $('conn').addEventListener('click', openConnect);
   setupReaderSwipe(); setupEdgeBack(); setupPush(); setupEditorExit();
+  // indicatore generale: una riga discreta in cima quando il telefono non ha rete
+  const offl = $('offline'), paintOffline = () => { offl.hidden = navigator.onLine !== false; };
+  window.addEventListener('online', paintOffline); window.addEventListener('offline', paintOffline); paintOffline();
 }
 
 /* ---------- Sezioni: barra in basso (telefono) o colonna a sinistra (PC) ----------
@@ -962,10 +1026,27 @@ function flash(v) {
   t.classList.add('flash');
   setTimeout(() => t.classList.remove('flash'), 1600);
 }
+/* Copia visiva di un elemento che sfuma via (non interattiva): serve a far uscire la pagina precedente */
+function ghostOut(el) {
+  if (!el || reduced()) return;
+  const r = el.getBoundingClientRect();
+  if (r.height < 1) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'ghost-wrap'; wrap.setAttribute('aria-hidden', 'true');
+  const g = el.cloneNode(true);
+  g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  g.hidden = false; g.inert = true;
+  g.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;`;
+  wrap.append(g); document.body.append(wrap);
+  const a = g.animate([{opacity: 1}, {opacity: 0}], {duration: 240, easing: EASE, fill: 'forwards'});
+  a.finished.then(() => wrap.remove(), () => wrap.remove());
+}
 async function showSection(name, params) {
   if (name === sec && !params) return;
   const seq = ++secSeq;
   if (sec === 'bibbia') readerY = window.scrollY; else secY[sec] = window.scrollY;
+  // la pagina che esce sfuma (il lettore o la sezione precedente), mentre quella nuova compare
+  if (name !== sec) { if (sec === 'bibbia') ghostOut($('reader')); else if (!$('pane').hidden) ghostOut($('pane')); }
   sec = name;
   clearSel(); closeSheet(true); editor.close();
   document.body.dataset.sec = name;
@@ -1111,7 +1192,18 @@ async function start() {
   if (setup === 'ok') toast('Collegato a Google');
   else if (setup === 'invalid') toast('Il link di collegamento non è valido');
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    // nuova versione del servizio: il nuovo worker prende subito il controllo (skipWaiting + clients.claim in sw.js);
+    // la pagina si ricarica una sola volta, e non mentre l'utente scrive nell'editor
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || sessionStorage.getItem(K_SW_RELOAD)) return;
+      sessionStorage.setItem(K_SW_RELOAD, '1');
+      swReloadPending = true;
+      tryReload();
+    });
     navigator.serviceWorker.register('./sw.js').catch(() => { /* senza service worker si legge lo stesso */ });
   }
 }
+let swReloadPending = false;
+function tryReload() { if (swReloadPending && $('editor').hidden) location.reload(); }
 start();

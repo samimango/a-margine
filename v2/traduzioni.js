@@ -113,11 +113,9 @@ export function openCredits() {
     o.append(oh, of, oi); body.append(o);
   }});
 }
-/* Righe «Traduzione», «Confronta con…» e «Crediti e licenze» dentro il foglio Aa */
+/* Righe «Traduzione», «Confronta con…» e «Crediti e licenze» dentro il foglio Aa (senza intestazione di gruppo) */
 export function appendAaRows(body, onChange) {
-  const grp = document.createElement('div'); grp.className = 'grp';
-  const l = document.createElement('p'); l.className = 'grp-l'; l.textContent = 'Traduzione';
-  grp.append(l);
+  const grp = document.createElement('div'); grp.className = 'grp';   // niente intestazione: la prima riga è già «Traduzione»
   const rows = [
     ['Traduzione', () => nameOf(primary()), () => openTrans(onChange)],
     ['Confronta con…', () => (compare() ? nameOf(compare()) : 'Nessuna'), () => openCompare(onChange)],

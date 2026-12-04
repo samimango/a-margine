@@ -27,8 +27,8 @@
 .st-li { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 10px 14px; border-bottom: .5px solid var(--line); }
 .st-li:last-child { border-bottom: 0; }
 .st-li-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.st-li-t { font-size: 16px; line-height: 1.3; }
-.st-li-s { font-size: 13px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-li-t { display: block; font-size: 16px; line-height: 1.3; color: var(--ink); }
+.st-li-s { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-li:active { background: var(--chip); }
 
 /* Barra di ritorno e pagine */
