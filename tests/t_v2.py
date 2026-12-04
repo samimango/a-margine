@@ -249,9 +249,9 @@ def test_v2_barra_sezioni(env, dev):
     eq(pg.evaluate('getComputedStyle(document.querySelector("#tabs .ti svg")).width'), '24px' if dev == 'phone' else '22px', 'icone di linea')
     check(pg.is_visible('#tabs') and pg.is_visible('#reader'), 'lettore con barra visibile')
     pg.click('#tabs [data-sec="quaderno"]'); pg.wait_for_timeout(120)
-    eq(pg.inner_text('#pane-title'), 'Quaderno', 'titolo grande della sezione')
-    check('In costruzione — arriva nella fase 3' in pg.inner_text('#pane-note'), 'riga «In costruzione»')
-    check(pg.is_visible('#pane-open') and pg.get_attribute('#pane-open', 'href').endswith('../'), 'apre la vecchia app')
+    pg.wait_for_selector('#sec-root .sec-title'); 
+    eq(pg.inner_text('#sec-root .sec-title'), 'Quaderno', 'titolo grande della sezione')
+    check(pg.is_visible('#sec-root') and pg.is_hidden('#pane'), 'la sezione Quaderno è costruita (fase 3)')
     check(pg.is_hidden('#reader') and pg.is_hidden('#turn'), 'il lettore non si vede')
     eq(pg.evaluate('document.querySelector("#tabs [aria-current]").dataset.sec'), 'quaderno', 'voce attiva')
     pg.click('#tabs [data-sec="bibbia"]'); pg.wait_for_timeout(120)

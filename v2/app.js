@@ -13,6 +13,8 @@ import {on} from './core/bus.js';
 import {icon, setIcon, toast, openSheet, closeSheet, segmented} from './ui.js';
 import * as parole from './parole.js';
 import * as xref from './xref.js';
+import * as editor from './editor.js';
+import {openPicker, openLibrary} from './picker.js';
 
 const $ = id => document.getElementById(id);
 const K_HIST = 'margine.v2.hist', K_FACE = 'margine.v2.face', K_SIZE = 'margine.v2.size', K_LEAD = 'margine.v2.lead', K_MARGIN = 'margine.v2.margin', K_MODE = 'margine.v2.mode', K_CONT = 'margine.v2.cont', K_JUST = 'margine.v2.just';
@@ -30,7 +32,7 @@ const idOf = (b, c, n) => b + '.' + c + '.' + n;
 const verseTextOf = (b, c, n) => TEXT[idOf(b, c, n)] ?? chapters.textOf(idOf(b, c, n)) ?? '';
 let navSeq = 0, tail = null, lastY = 0, barsOff = false, expanded = false, returnTo = null, posTimer = 0, trackRaf = 0;
 let sec = 'bibbia', readerY = 0;          // sezione visibile e posizione della lettura quando si è in un'altra sezione
-let sel = new Set(), selKey = null, edit = null, moreObs = null;
+let sel = new Set(), selKey = null, moreObs = null;
 const readSections = new Set();
 
 /* ---------- Preferenze (solo visive, nuove chiavi) ---------- */
@@ -389,7 +391,7 @@ function renderMore() {
     const head = document.createElement('span'); head.className = 'grow'; head.textContent = fmtRef({book: bk, ch, v1: f, v2: t});
     const prev = document.createElement('span'); prev.className = 'prev'; prev.textContent = txt.length > 90 ? txt.slice(0, 90) + '…' : txt;
     r.replaceChildren(head, prev);
-    r.addEventListener('click', () => openEditor({id, b: bk, c: ch, from: f, to: t}));
+    r.addEventListener('click', () => editor.open({id, b: bk, c: ch, from: f, to: t}));
     box.append(r);
   }
   // riferimenti incrociati
@@ -469,35 +471,12 @@ function openRefsSheet(span) {
   }});
 }
 
-/* ---------- Editor della meditazione ---------- */
-function refOfRange(b, c, f, t) { return fmtRef({book: b, ch: c, v1: f, v2: t}); }
-function openEditor({id = null, b, c, from, to}) {
-  edit = {id, b, c, from, to};
-  $('ed-ref').textContent = refOfRange(b, c, from, to);
-  $('ed-text').value = id ? (notes.record(id).note || '') : '';
-  $('ed-status').textContent = '';
-  $('editor').hidden = false;
-}
+/* ---------- Meditazione: editor a schermo intero (editor.js) ---------- */
 function openEditorForSelection() {
   const b = selBook(); if (!b) return;
   const ns = selArr(), from = ns[0], to = ns[ns.length - 1];
   const existing = (medIndex(b[0], b[1]).get(from) || []).find(id => { const [f, t] = notes.bounds(id); return f === from && t === to; });
-  openEditor({id: existing || null, b: b[0], c: b[1], from, to});
-}
-function onEditInput() {
-  if (!edit) return;
-  const value = $('ed-text').value;
-  if (!edit.id) {
-    if (!value) return;
-    edit.id = notes.newId(edit.b, edit.c, edit.from, edit.to);
-  }
-  const r = notes.saveNote(edit.id, {note: value}, true);
-  $('ed-status').textContent = r === 'ok' ? 'Salvato su questo dispositivo' : r === 'limit' ? 'Limite raggiunto (8 KB).' : 'Non riesco a salvare su questo dispositivo.';
-}
-function closeEditor() {
-  $('editor').hidden = true;
-  edit = null;
-  repaint(); renderActions();
+  editor.open({id: existing || null, b: b[0], c: b[1], from, to});
 }
 
 /* ---------- Parole spiegate ---------- */
@@ -613,45 +592,13 @@ function openHistory() {
     }
   }});
 }
-function openPicker() {
-  openSheet({title: 'Scegli capitolo', dir: 'top', build: ({body, head}) => {
-    const showBooks = () => {
-      head.querySelector('h2').textContent = 'Scegli libro';
-      body.replaceChildren();
-      names.forEach((nm, b) => {
-        const r = rowBtn();
-        const t = document.createElement('span'); t.className = 'grow'; t.textContent = nm;
-        const k = document.createElement('span'); k.className = 'dim'; k.textContent = String(counts[b]);
-        r.append(t, k);
-        r.addEventListener('click', () => showChapters(b));
-        if (b === S.b) r.classList.add('on');
-        body.append(r);
-      });
-    };
-    const showChapters = b => {
-      head.querySelector('h2').textContent = names[b];
-      body.replaceChildren();
-      const back = rowBtn(); back.classList.add('back-row');
-      const bt = document.createElement('span'); bt.textContent = 'Libri'; back.append(bt);
-      back.addEventListener('click', showBooks);
-      body.append(back);
-      const grid = document.createElement('div'); grid.className = 'chips';
-      for (let c = 1; c <= counts[b]; c++) {
-        const chip = document.createElement('button'); chip.className = 'chip'; chip.textContent = String(c);
-        if (b === S.b && c === S.c) chip.setAttribute('aria-current', 'true');
-        chip.addEventListener('click', () => { closeSheet(true); go(b, c, 1); });
-        grid.append(chip);
-      }
-      body.append(grid);
-    };
-    showBooks();
-    if (S.b !== undefined) setTimeout(() => body.querySelector('.row.on')?.scrollIntoView({block: 'center'}), 0);
-  }});
-}
-
 /* ---------- Collegamenti dei pulsanti ---------- */
 function bind() {
-  $('ref').addEventListener('click', openPicker);
+  $('ref').addEventListener('click', () => openPicker({cur: {b: S.b, c: S.c}, go, library: () => openLibrary({go})}));
+  editor.init({
+    onClose: () => { repaint(); renderActions(); },
+    openRef: (b, c, v) => (sec === 'bibbia' ? goRef(b, c, v) : openFromSection(b, c, v)),
+  });
   $('btn-aa').addEventListener('click', openAa);
   $('btn-hist').addEventListener('click', openHistory);
   $('btn-prev').addEventListener('click', () => turn(-1));
@@ -697,8 +644,6 @@ function bind() {
   });
   grab.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleExpand(); } });
 
-  $('ed-text').addEventListener('input', onEditInput);
-  $('ed-done').addEventListener('click', closeEditor);
   window.addEventListener('scroll', onScroll, {passive: true});
   on('notes:changed', () => { if (!$('editor').hidden) return; repaint(); renderActions(); });
   on('data:changed', () => { repaint(); renderActions(); });
@@ -709,18 +654,52 @@ function bind() {
 }
 
 /* ---------- Sezioni: barra in basso (telefono) o colonna a sinistra (PC) ---------- */
-const SECTIONS = {home: {title: 'Home', fase: 6}, cerca: {title: 'Cerca', fase: 2}, quaderno: {title: 'Quaderno', fase: 3}, studio: {title: 'Studio', fase: 4}};
+const SECTIONS = {home: {title: 'Home', fase: 6}, studio: {title: 'Studio', fase: 4}};
+/* Sezioni con modulo (v2/sections/<nome>.js): montate in #sec-root con mount(el, ctx) */
+const MODULE_SECTIONS = new Set(['cerca', 'quaderno']);
 const OLD_APP = '../';                  // la vecchia app non ha indirizzi per schermata: si apre la sua pagina iniziale
+const secCtx = {
+  openRef: (b, c, v) => openFromSection(b, c, v),
+  notes, store, chapters, api, sync, bus: {on},
+  ui: {sheet: openSheet, closeSheet, toast},
+  editor,
+};
+/* Apre un passo dal lettore o da una sezione: torna al lettore, scorre al versetto e lo evidenzia */
+function openFromSection(b, c, v) {
+  if (sec !== 'bibbia') showSection('bibbia');
+  return go(b, c, v).then(() => flash(v));
+}
+function flash(v) {
+  const t = $('text').querySelector(`.chap:not(.chap-missing) .v[data-n="${v}"]`);
+  if (!t) return;
+  t.classList.add('flash');
+  setTimeout(() => t.classList.remove('flash'), 1600);
+}
+async function mountSection(name) {
+  const root = $('sec-root');
+  root.replaceChildren();
+  try {
+    const mod = await import('./sections/' + name + '.js');
+    if (sec !== name) return;
+    mod.mount(root, secCtx);
+  } catch (err) {
+    console.error('sezione ' + name, err);
+    if (sec === name) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'Questa sezione non si apre adesso. Riprova fra poco.'; root.append(p); }
+  }
+}
 function showSection(name) {
   if (name === sec) return;
   if (sec === 'bibbia') readerY = window.scrollY;
   sec = name;
-  clearSel(); closeSheet(true);
+  clearSel(); closeSheet(true); editor.close();
   document.body.dataset.sec = name;
   for (const b of $('tabs').querySelectorAll('[data-sec]')) { if (b.dataset.sec === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   const info = SECTIONS[name];
-  $('pane').hidden = name === 'bibbia';
-  if (info) {
+  const modular = MODULE_SECTIONS.has(name);
+  $('sec-root').hidden = !modular;
+  $('pane').hidden = name === 'bibbia' || modular;
+  if (modular) mountSection(name);
+  else if (info) {
     $('pane-title').textContent = info.title;
     $('pane-note').textContent = 'In costruzione — arriva nella fase ' + info.fase + '.';
     $('pane-open').href = OLD_APP;
@@ -811,6 +790,11 @@ async function start() {
   setIcon($('btn-hist'), 'clock');
   document.querySelectorAll('[data-ico]').forEach(n => setIcon(n, n.dataset.ico, n.classList.contains('ti') ? 24 : 18));
   buildDots();
+  const root = document.createElement('section');
+  root.id = 'sec-root'; root.className = 'pane sec-root'; root.hidden = true;
+  $('pane').after(root);
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'sections.css';
+  document.head.append(css);
   bind();
   applyLook();
   paintConn();
