@@ -5,7 +5,9 @@ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'ui.js', 'parole.js', 'x
   'core/store.js', 'core/notes.js', 'core/chapters.js', 'core/api.js', 'core/sync.js', 'core/theme.js', 'core/accent.js', 'core/bible.js', 'core/covers.js', 'core/bus.js', 'core/dom.js',
   'editor.js', 'picker.js', 'sections.css', 'sections/cerca.js', 'sections/quaderno.js',
   'sections/home.js', 'sections/studio.js', 'studio/dati.js', 'studio/schede.js', 'studio/atlante.js', 'sections-studio.css',
-  'traduzioni.js', 'traduzioni.css'];
+  'traduzioni.js', 'traduzioni.css', 'features/mondo-atlante.js', 'features/mondo-mappa.js', 'features/mondo-geo.js', 'features/mondo-terra.js', 'features/mondo-terra-levante.js',
+  'css/f-atlante.css', 'css/f-mondo.css', 'data/books.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'studio/interlineare.js', 'studio/interlineare.css'];
+/* Le tavole dell'atlante (img/atlante/*.webp) non stanno nel guscio: entrano nella cache alla prima apertura (vedi «fetch») */
 /* Dati caricati al bisogno (parole spiegate e riferimenti incrociati): salvati a riposo, dopo il primo uso */
 const LAZY = ['data/measures.json', 'data/places.json', 'data/people.json', ...Array.from({length: 66}, (_, i) => 'data/xref/' + i + '.json')];
 const CACHE_PREFIX = 'bibbia-studio-';

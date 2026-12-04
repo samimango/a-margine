@@ -59,7 +59,7 @@ const group = (label, items) => h('section', {class: 'st-group'}, label ? h('p',
 const byName = (a, b) => a.localeCompare(b, 'it');
 
 /* ---------- pagine ---------- */
-const tavolePage = () => ({title: 'Atlante tradizionale', render(body) { body.append(A.tavole(body)); }});
+const tavolePage = () => ({title: 'Atlante tradizionale', render(body) { A.tavole(body); }});
 function mappaPage(luogo) {
   const page = {title: 'Atlante interattivo', dispose: null, render(body) {
     page.dispose = A.mappa(body, ctx, {luogo});

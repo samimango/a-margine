@@ -30,7 +30,7 @@ function build() {
   const head = document.createElement('header');
   head.className = 'ed-head';
   const ref = document.createElement('button');
-  ref.className = 'ed-ref'; ref.type = 'button';
+  ref.className = 'ed-ref'; ref.id = 'ed-ref'; ref.type = 'button';
   ref.setAttribute('aria-label', 'Apri il passo nel lettore');
   const aa = document.createElement('button');
   aa.className = 'ed-aa'; aa.type = 'button'; aa.textContent = 'Aa';

@@ -1,5 +1,5 @@
 /* Studio · dati in sola lettura (luoghi, personaggi, misure, libri) e registro delle schede consultate.
-   I file JSON stanno in v2/data (luoghi, personaggi, misure, riferimenti) e nella radice data/ (libri, come nella vecchia app).
+   I file JSON stanno tutti in v2/data (così funzionano offline con il service worker di v2).
    Caricati una sola volta, al bisogno. */
 import * as store from '../core/store.js';
 
@@ -7,7 +7,7 @@ const FILES = {
   places: new URL('../data/places.json', import.meta.url),
   people: new URL('../data/people.json', import.meta.url),
   measures: new URL('../data/measures.json', import.meta.url),
-  books: new URL('../../data/books.json', import.meta.url),
+  books: new URL('../data/books.json', import.meta.url),
 };
 const cache = {};
 function load(name) {

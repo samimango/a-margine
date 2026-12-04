@@ -1,0 +1,27 @@
+/* Atlante biblico (feature «mondo»): elenco di dodici tavole Biblica (CC BY-SA 4.0) e vista a schermo intero.
+   Le immagini sono stampe: il loro sfondo è fisso (#FBF3DC) in tutti i temi. */
+
+.f-atl-thumb { width: 72px; height: 54px; flex: none; border-radius: var(--r-xs); overflow: hidden; display: block; background: #FBF3DC; }
+.f-atl-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.f-atl-row { gap: 12px; }
+.f-atl-row small { white-space: normal; }
+
+.f-atl-tv { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+.f-atl-head { padding: 0 2px; }
+.f-atl-title { margin: 2px 0 0; font: 700 20px/1.2 var(--sans); color: var(--ink); }
+.f-atl-sub { margin: 4px 0 0; font: 400 13px/1.35 var(--sans); color: var(--dim); }
+
+.f-atl-frame { background: #FBF3DC; border-radius: var(--r-card); box-shadow: var(--shadow-card); overflow: hidden; color: #3A2B1A; }
+.f-atl-stage { position: relative; overflow: hidden; width: 100%; height: 60vh; min-height: 260px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: zoom-in; background: #FBF3DC; }
+.f-atl-stage.is-zoomed { cursor: grab; }
+.f-atl-stage:active { cursor: grabbing; }
+.f-atl-img { position: absolute; left: 0; top: 0; width: 100%; height: auto; transform-origin: 0 0; will-change: transform; pointer-events: none; -webkit-user-drag: none; }
+
+.f-atl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid rgba(58, 43, 26, .14); }
+.f-atl-btn { appearance: none; border: 0; border-radius: var(--r-pill); min-height: 36px; padding: 0 14px; background: rgba(58, 43, 26, .08); color: #3A2B1A; font: 600 13px/1 var(--sans); cursor: pointer; }
+.f-atl-btn.f-atl-round { width: 36px; padding: 0; font-size: 18px; }
+.f-atl-btn:focus-visible { outline: 2px solid #2D5F9A; outline-offset: 2px; }
+
+.f-atl-note { margin: 0; padding: 8px 12px 0; font: 400 12.5px/1.4 var(--sans); color: var(--ink); }
+.f-atl-note[hidden] { display: none; }
+.f-atl-attrib { margin: 0; padding: 6px 12px 10px; font: 400 11px/1.35 var(--sans); color: #6B5A43; }

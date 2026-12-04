@@ -1,0 +1,170 @@
+/* Feature «mondo»: Mondo della Bibbia (mappa, elenchi, schede). Prefisso .f-mondo-; solo token di tokens.css.
+   La mappa usa variabili proprie (--m-*) per tema: carta/pergamena (predefinito), notte grigio-blu (scuro). */
+.f-mondo-col { padding-bottom: 24px; }
+.f-mondo-h1 { margin: 2px 0 10px; font-size: 32px; }
+.f-mondo-seg { margin: 0 0 2px; }
+.f-mondo-seg button { min-height: 44px; font-size: 12.5px; }
+/* filtro per tipo: una sola riga di pillole, scorribile in orizzontale se non ci sta */
+.f-mondo-chips { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 2px -4px 4px; }
+.f-mondo-chips::-webkit-scrollbar { display: none; }
+.f-mondo-chip { position: relative; flex: none; min-height: 44px; padding: 0 9px; color: var(--ink); font: 500 13px var(--sans); display: inline-flex; align-items: center; }
+.f-mondo-chip::before { content: ''; position: absolute; inset: 7px 0; border-radius: var(--r-pill); background: var(--chip); }
+.f-mondo-chip span { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+/* la forma della pillola è la stessa del simbolo sulla mappa */
+.f-mondo-chip i { display: block; width: 9px; height: 9px; background: var(--pc, var(--dim)); flex: none; }
+.f-mondo-chip i.g-cit { border-radius: 50%; }
+.f-mondo-chip i.g-mon { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.f-mondo-chip i.g-acq { border-radius: 50% 50% 50% 0; transform: rotate(-45deg) scale(.95); }
+.f-mondo-chip i.g-reg { background: transparent; border: 1.2px dashed var(--dim); border-radius: 2px; width: 10px; height: 10px; }
+.f-mondo-chip[aria-pressed="true"]::before { background: var(--ink); }
+.f-mondo-chip[aria-pressed="true"] { color: var(--bg); }
+.f-mondo-chip[aria-pressed="true"] i.g-reg { border-color: var(--bg); }
+
+/* mappa da atlante storico: campiture piatte; carta (predefinito) e scuro (antracite caldo). Nessuna texture, nessuna vignettatura */
+.f-mondo-map, .f-mondo-homeprev {
+  --m-land: #f1ebdc; --m-sea: #bccfd3; --m-sea-line: #6f8890; --m-coast: #6b8189; --m-shore: rgba(70, 104, 114, .17); --m-lake: #b3c8cd;
+  --m-river: #6f9099; --m-ink: #2a2319; --m-ink2: #66594a; --m-halo: #f1ebdc; --m-ctl: #fffdf8;
+  position: relative; height: clamp(380px, 62dvh, 640px); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--m-sea); outline-offset: -3px;
+}
+:root[data-theme="dark"] .f-mondo-map, :root[data-theme="dark"] .f-mondo-homeprev {
+  --m-land: #36332e; --m-sea: #1f2a32; --m-sea-line: #4b5f6b; --m-coast: #5b6d78; --m-shore: rgba(160, 186, 200, .10); --m-lake: #1f2a32;
+  --m-river: #6f90a0; --m-ink: #ebe5d8; --m-ink2: #b3aa98; --m-halo: #36332e; --m-ctl: #3d3a35;
+}
+.f-mondo-slot { margin-top: 6px; }
+.f-mondo-loading { color: var(--dim); font: 400 14px/1.4 var(--sans); padding: 40px 12px; text-align: center; margin: 0; }
+.f-mondo-wrap { border-radius: var(--r-card); overflow: hidden; box-shadow: var(--shadow-card); background: var(--card); }
+.f-mondo-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; padding: 3px 10px; background: var(--card); box-shadow: 0 -.6px 0 var(--line); font: 500 11px/1.3 var(--sans); color: var(--dim); }
+.f-mondo-foot[hidden] { display: none; }
+.f-mondo-draw { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.f-mondo-seabg { fill: var(--m-sea); }
+/* anteprima in Oggi: stesse tinte, senza interazione */
+.f-mondo-homeprev .f-mondo-land { fill: var(--m-land); }
+.f-mondo-homeprev .f-mondo-sea { fill: var(--m-sea); stroke: var(--m-sea-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.f-mondo-homeprev .f-mondo-lake { fill: var(--m-lake); stroke: var(--m-sea-line); stroke-width: .8; vector-effect: non-scaling-stroke; }
+.f-mondo-homeprev .f-mondo-river { fill: none; stroke: var(--m-river); stroke-width: 1.1; vector-effect: non-scaling-stroke; }
+.f-mondo-land-p { fill: var(--m-land); fill-rule: evenodd; }
+.f-mondo-map.rilievo .f-mondo-land-p { fill-opacity: .62; }
+.f-mondo-coast { fill: none; stroke: var(--m-coast); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.f-mondo-shore { fill: none; stroke: var(--m-shore); stroke-width: 6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.f-mondo-lake { fill: var(--m-lake); stroke: var(--m-sea-line); stroke-width: .8; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.f-mondo-river { fill: none; stroke: var(--m-river); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.f-mondo-tiles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.f-mondo-tile { position: absolute; left: 0; top: 0; max-width: none; opacity: 0; transition: opacity .2s; pointer-events: none; user-select: none; }
+.f-mondo-tile.ok { opacity: .42; }
+.f-mondo-map:not(.rilievo) .f-mondo-tiles { display: none; }
+:root[data-theme="light"] .f-mondo-tile { filter: grayscale(1) brightness(1.18) contrast(.9); }
+:root[data-theme="paper"] .f-mondo-tile { filter: grayscale(1) brightness(1.2) contrast(.9); }
+:root[data-theme="dark"] .f-mondo-tile { filter: grayscale(1) brightness(1.7) contrast(.85); }
+.f-mondo-pts { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.f-mondo-pt { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.f-mondo-pt.sel { z-index: 3; }
+
+/* segni: città piccolo punto pieno con filo chiaro; Gerusalemme un poco più grande; monte triangolo tenue; acqua senza segno */
+.f-mondo-dot { position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: var(--m-ink2); box-shadow: 0 0 0 1px var(--m-halo); box-sizing: border-box; }
+.t1 > .f-mondo-dot { left: -3.5px; top: -3.5px; width: 7px; height: 7px; background: var(--m-ink); }
+.k-mon > .f-mondo-dot { left: -3.5px; top: -3px; width: 7px; height: 6px; border-radius: 0; background: color-mix(in srgb, var(--m-ink2) 45%, transparent); box-shadow: none; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.k-luo > .f-mondo-dot, .k-val > .f-mondo-dot { background: var(--m-halo); border: 1.5px solid var(--m-ink2); }
+.sel > .f-mondo-dot { box-shadow: 0 0 0 1.5px var(--m-halo), 0 0 0 2.8px var(--m-ink); }
+.sel > .k-mon.f-mondo-dot { box-shadow: none; }
+
+/* nomi da atlante: serif regolare per le città, Gerusalemme appena più grande, corsivo per le acque, maiuscoletto per le regioni */
+.f-mondo-lbl { position: absolute; left: 8px; top: -8px; white-space: pre; font: 400 11px/16px var(--serif-read); color: var(--m-ink); letter-spacing: .005em;
+  text-shadow: 0 0 0 transparent, 1px 0 0 var(--m-halo), -1px 0 0 var(--m-halo), 0 1px 0 var(--m-halo), 0 -1px 0 var(--m-halo); }
+.t1 > .f-mondo-lbl { left: 10px; top: -10px; font: 600 12.5px/20px var(--serif-head); }
+.reg > .f-mondo-lbl { left: 0; top: -8px; transform: translateX(-50%); text-align: center; font: 600 11px/14px var(--serif-head); text-transform: uppercase; letter-spacing: .14em; color: var(--m-ink2); }
+.wat > .f-mondo-lbl { left: 0; top: -8px; transform: translateX(-50%); text-align: center; font: italic 400 11.5px/16px var(--serif-read); letter-spacing: .02em; color: color-mix(in srgb, var(--m-river) 72%, var(--m-ink)); }
+.wat.al > .f-mondo-lbl { left: 6px; transform: none; text-align: left; }
+.f-mondo-pt.sel > .f-mondo-lbl { color: var(--m-ink); }
+.nolbl > .f-mondo-lbl { display: none; }
+
+/* controlli: piccoli visivamente (disco da 34 px) ma con area di tocco di 44 px */
+.f-mondo-ctl { position: absolute; right: 8px; bottom: 8px; display: flex; z-index: 5; }
+.f-mondo-btn { position: relative; isolation: isolate; width: 44px; height: 44px; padding: 0; background: transparent; color: var(--m-ink); font: 500 19px/1 var(--sans); text-align: center; display: inline-flex; align-items: center; justify-content: center; }
+.f-mondo-btn::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--m-ctl); box-shadow: 0 0 0 .6px var(--line), 0 1px 2px rgba(0, 0, 0, .12); z-index: -1; }
+.f-mondo-btn:active::before { background: var(--chip); }
+.f-mondo-btn.home { font-size: 17px; }
+.f-mondo-scale { position: absolute; left: 12px; bottom: 12px; z-index: 4; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; pointer-events: none; font: 600 10.5px/1 var(--sans); color: var(--m-ink); text-shadow: 0 0 2px var(--m-halo), 0 0 2px var(--m-halo), 0 0 1px var(--m-halo); }
+.f-mondo-scale i { display: block; height: 5px; width: 60px; border: 1.2px solid var(--m-ink); border-top: 0; box-shadow: 0 0 0 1.5px var(--m-halo); }
+.f-mondo-attr { position: relative; color: var(--dim); text-decoration: none; }
+.f-mondo-attr::after { content: ''; position: absolute; inset: -9px -6px; }
+.f-mondo-offline { color: var(--dim); }
+
+/* riquadri sotto la mappa */
+.f-mondo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.f-mondo-tile-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 12px 14px; min-height: 100px; border-radius: 20px; text-align: left; color: var(--ink); }
+.f-mondo-tic { width: 34px; height: 34px; border-radius: 50%; background: var(--chip); color: var(--accent-text); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 6px; }
+.f-mondo-tile-btn b { color: var(--ink); font: 600 15.5px/1.2 var(--serif-head); }
+.f-mondo-tile-btn small { color: var(--dim); font: 400 12px/1.3 var(--sans); }
+.f-mondo-attrib { font: 400 12px/1.5 var(--sans); color: var(--dim); text-align: center; margin: 22px 8px 6px; }
+.f-mondo-attrib a { color: var(--dim); text-decoration: underline; text-underline-offset: 2px; padding: 6px 0; }
+.f-mondo-list .searchbox { margin-top: 6px; }
+.f-mondo-status { margin: 0 2px 8px; min-height: 0; }
+.f-mondo-av { width: 36px; height: 36px; border-radius: 50%; flex: none; background: var(--chip); color: var(--accent-text); display: inline-flex; align-items: center; justify-content: center; font: 600 16px var(--serif-head); }
+
+/* card in Oggi */
+.f-mondo-home { display: block; position: relative; width: 100%; overflow: hidden; padding: 0; text-align: left; }
+.f-mondo-homeprev { display: block; height: 150px; position: relative; }
+.f-mondo-homeprev svg { display: block; width: 100%; height: 100%; }
+.f-mondo-pvdot { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; }
+.f-mondo-pvdot.main { fill: var(--accent); stroke-width: 2.5; }
+.f-mondo-pvl { font: 600 11px var(--serif-head); fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+.f-mondo-homebar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px 12px; }
+.f-mondo-homet { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.f-mondo-homet b { font: 600 17px/1.2 var(--serif-head); }
+.f-mondo-homet i { font: 400 12.5px/1.3 var(--sans); color: var(--dim); font-style: normal; }
+.f-mondo-homet .eyebrow { color: var(--accent-text); }
+.f-mondo-go { display: inline-flex; align-items: center; gap: 3px; color: var(--accent-text); font: 600 14px var(--sans); flex: none; }
+
+/* scheda del luogo (foglio): nome, riferimento principale, due righe, due pulsanti */
+.f-mondo-card { display: flex; flex-direction: column; gap: 10px; padding-bottom: 6px; }
+.f-mondo-card p { margin: 0; }
+.f-mondo-desc { font: 400 16.5px/1.5 var(--serif-read); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.f-mondo-big { font: 600 21px/1.25 var(--serif-head); }
+.f-mondo-sub { font: 500 13.5px/1.4 var(--sans); color: var(--dim); }
+.f-mondo-h3 { font: 600 15px var(--serif-head); margin: 6px 0 0; }
+.f-mondo-kv .eyebrow { display: block; margin-bottom: 3px; }
+.f-mondo-kv p { font: 400 15px/1.5 var(--sans); }
+.f-mondo-apx { font: 400 13px/1.4 var(--sans); color: var(--dim); }
+.f-mondo-badge { display: inline-block; padding: 2px 9px; border-radius: var(--r-pill); background: var(--chip); font: 600 11.5px var(--sans); color: var(--ink); }
+.f-mondo-refs { display: flex; flex-wrap: wrap; gap: 8px; }
+.f-mondo-ref { min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--chip); color: var(--accent-text); font: 600 14px var(--sans); display: inline-flex; align-items: center; }
+.f-mondo-ref.off { color: var(--dim); }
+.f-mondo-ref.main { min-height: 44px; padding: 0 2px; border-radius: 0; background: none; color: var(--accent-text); font: 600 15px var(--sans); text-decoration: underline; text-underline-offset: 3px; }
+.f-mondo-ref:focus:not(:focus-visible), .f-mondo-other button:focus:not(:focus-visible), .f-mondo-btn:focus:not(:focus-visible) { outline: none; }
+.f-mondo-other { font: 400 13.5px/1.4 var(--sans); color: var(--dim); display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; }
+.f-mondo-other button { min-height: 36px; padding: 0 2px; color: var(--accent-text); font: 600 13.5px var(--sans); text-decoration: underline; text-underline-offset: 2px; }
+.f-mondo-acts { margin-top: 8px; display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.f-mondo-acts .btn.primary { order: 2; }
+.f-mondo-acts .btn { min-height: 46px; }
+
+/* livelli regionali: aree morbide a bassa opacità; certezza alta = bordo pieno, media/discussa = tratteggiato */
+.f-mondo-area { fill: var(--ac); fill-opacity: .12; stroke: var(--ac); stroke-opacity: .8; stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.f-mondo-area.certezza-media { stroke-dasharray: 5 3; stroke-opacity: .6; }
+.f-mondo-area.certezza-discussa { stroke-dasharray: 2 3; stroke-opacity: .5; fill-opacity: .07; }
+.f-mondo-map:not([data-livello="terra"]) .lv-terra, .f-mondo-map:not([data-livello="tribu"]) .lv-tribu,
+.f-mondo-map:not([data-livello="regni"]) .lv-regni, .f-mondo-map:not([data-livello="popoli"]) .lv-popoli { display: none; }
+.f-mondo-map:not([data-livello="terra"]) .f-mondo-area.lv-terra,
+.f-mondo-map:not([data-livello="tribu"]) .f-mondo-area.lv-tribu,
+.f-mondo-map:not([data-livello="regni"]) .f-mondo-area.lv-regni,
+.f-mondo-map:not([data-livello="popoli"]) .f-mondo-area.lv-popoli { display: none; }
+.f-mondo-livelli { margin-top: 2px; }
+/* riga dei livelli con, a destra, il pulsante «Filtri» (apre il foglio con periodo e tipo) */
+.f-mondo-barra { display: flex; align-items: center; gap: 8px; margin: 4px 0 6px; }
+.f-mondo-barra .f-mondo-livelli { flex: 1; min-width: 0; margin: 0; }
+.f-mondo-filtri { flex: none; position: relative; isolation: isolate; min-height: 44px; padding: 0 13px; border-radius: var(--r-pill); background: none; color: var(--ink); font: 600 13px var(--sans); display: inline-flex; align-items: center; }
+.f-mondo-filtri::before { content: ''; position: absolute; inset: 7px 0; z-index: -1; border-radius: var(--r-pill); background: var(--chip); }
+.f-mondo-filtri-dot { display: none; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); }
+.f-mondo-filtri.on .f-mondo-filtri-dot { display: inline-block; }
+.f-mondo-filtri-h { margin: 14px 2px 6px; }
+.f-mondo-filtri-h:first-child { margin-top: 2px; }
+.f-mondo-cert { font: 400 14px/1.45 var(--sans); color: var(--ink); }
+.f-mondo-cert b { font-weight: 600; }
+.f-mondo-note { font: 400 13px/1.45 var(--sans); color: var(--dim); }
+.f-mondo-fonti { font: 400 12px/1.5 var(--sans); color: var(--dim); border-top: .6px solid var(--line); padding-top: 8px; }
+
+/* interruttore «Rilievo», in alto a sinistra: piccolo, con area di tocco di 40 px */
+.f-mondo-rel { position: absolute; top: 8px; left: 8px; z-index: 5; min-height: 40px; padding: 0 11px; border-radius: 20px; background: var(--m-ctl); color: var(--m-ink); box-shadow: 0 0 0 .6px var(--line), 0 1px 2px rgba(0, 0, 0, .12); font: 500 12px var(--sans); }
+.f-mondo-rel[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.f-mondo-rel:focus:not(:focus-visible) { outline: none; }
+
+/* con un livello regionale attivo: città piccole, discrete e senza alone; le regioni in primo piano */

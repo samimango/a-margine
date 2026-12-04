@@ -7,7 +7,8 @@ SHOT_DIR = harness.ROOT / 'demo'
 
 
 def v2(env, dev, storage=None, **kw):
-    return env.new(dev, storage=storage, url='/v2/', wait='#text .v', **kw)
+    import t_v2 as base          # all'avvio si apre la Home: si tocca Bibbia, come nei test del lettore
+    return base.v2(env, dev, storage=storage, **kw)
 
 
 def tap_verse(pg, n):

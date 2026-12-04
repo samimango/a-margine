@@ -71,6 +71,10 @@ body.sel-on .turn { display: none; }
 .tabs .tl { font-size: 10.5px; line-height: 1.1; letter-spacing: .01em; }
 .tabs .brand { display: none; }
 body.bars-off .tabs { transform: translateY(100%); }
+/* App sulla Home (standalone): la barra delle sezioni rispetta anche i bordi laterali e il bordo inferiore */
+@media (display-mode: standalone) {
+  .tabs { padding-left: max(4px, env(safe-area-inset-left, 0px)); padding-right: max(4px, env(safe-area-inset-right, 0px)); padding-bottom: max(var(--safe-b), env(safe-area-inset-bottom, 0px)); }
+}
 body.sel-on .tabs { display: none; }
 body:not([data-sec="bibbia"]) .tabs button[data-sec="bibbia"] { color: var(--dim); }
 .ic { width: var(--hit); height: var(--hit); display: grid; place-items: center; color: var(--accent-text); }
@@ -141,6 +145,7 @@ body.mode-lettura .vn { color: var(--dim); }
 .row .grow { flex: 1; min-width: 0; }
 .row .dim, .dim { color: var(--dim); font-size: 14px; }
 .row .prev { display: block; color: var(--dim); font-size: 13.5px; line-height: 1.35; margin-top: 2px; }
+.row.med-row { flex-direction: column; align-items: stretch; gap: 0; }   /* meditazione: riferimento sopra, testo sotto */
 .row.crow .dot { width: 18px; height: 18px; min-width: 18px; margin: 0; flex: none; }
 .row.crow .dot::after { display: none; }
 .row.back-row { color: var(--accent-text); }

@@ -259,9 +259,9 @@ def test_v2_barra_sezioni(env, dev):
     eq(pg.evaluate('getComputedStyle(document.querySelector("#tabs .ti svg")).width'), '24px' if dev == 'phone' else '22px', 'icone di linea')
     check(pg.is_visible('#tabs') and pg.is_visible('#reader'), 'lettore con barra visibile')
     pg.click('#tabs [data-sec="quaderno"]'); pg.wait_for_timeout(120)
-    pg.wait_for_selector('#sec-root .sec-title'); 
-    eq(pg.inner_text('#sec-root .sec-title'), 'Quaderno', 'titolo grande della sezione')
-    check(pg.is_visible('#sec-root') and pg.is_hidden('#pane'), 'la sezione Quaderno è costruita (fase 3)')
+    pg.wait_for_selector('#pane .sec-title'); 
+    eq(pg.inner_text('#pane .sec-title'), 'Quaderno', 'titolo grande della sezione')
+    check(pg.is_visible('#pane') and pg.is_hidden('#reader'), 'la sezione Quaderno è costruita (fase 3)')
     check(pg.is_hidden('#reader') and pg.is_hidden('#turn'), 'il lettore non si vede')
     eq(pg.evaluate('document.querySelector("#tabs [aria-current]").dataset.sec'), 'quaderno', 'voce attiva')
     pg.click('#tabs [data-sec="bibbia"]'); pg.wait_for_timeout(120)
@@ -321,3 +321,22 @@ def test_v2_giustificato_nel_foglio_aa(env, dev):
     eq(ls(pg, 'margine.v2.just'), '1', 'opzione salvata')
     eq(pg.evaluate('getComputedStyle(document.querySelector("#text .txt")).textAlign'), 'justify', 'testo giustificato')
     pg.keyboard.press('Escape')
+
+
+@test()
+def test_v2_icona_home_e_manifest(env, dev):
+    """Icona per la Home (iPhone e Android): manifest della v2 con icone 180/192/512 raggiungibili"""
+    pg = v2(env, dev)
+    info = pg.evaluate('''async()=>{
+      const m = await (await fetch('manifest.webmanifest', {cache: 'no-store'})).json();
+      const ok = await Promise.all(m.icons.map(i => fetch(i.src, {cache: 'no-store'}).then(r => r.ok)));
+      return {name: m.name, short: m.short_name, start: m.start_url, scope: m.scope, display: m.display, sizes: m.icons.map(i => i.sizes), ok,
+              link: !!document.querySelector('link[rel="manifest"]'), apple: !!document.querySelector('link[rel="apple-touch-icon"][sizes="180x180"]'),
+              appTitle: document.querySelector('meta[name="apple-mobile-web-app-title"]').content};
+    }''')
+    eq(info['name'], 'Bibbia Studio β', 'nome'); eq(info['short'], 'Studio β', 'nome sulla Home')
+    eq(info['display'], 'standalone', 'a schermo intero'); eq(info['scope'], './', 'ambito')
+    eq(info['sizes'], ['192x192', '512x512', '180x180'], 'icone')
+    check(all(info['ok']), 'icone raggiungibili: ' + str(info['ok']))
+    check(info['link'] and info['apple'], 'link manifest e apple-touch-icon nella pagina')
+    eq(info['appTitle'], 'Studio β', 'titolo sulla Home iPhone')

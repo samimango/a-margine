@@ -47,6 +47,7 @@ html[data-theme="dark"] .hit-mark { background: rgba(226, 182, 64, .34); }
 .q-list > :last-child { border-bottom: 0; }
 .q-list .dot { flex: none; width: 12px; height: 12px; min-width: 12px; margin: 0; }
 .q-list .dot::after { display: none; }
+.q-list .dot-none { visibility: hidden; }
 .q-row .grow { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .q-title { margin: 0; font-size: 16px; line-height: 1.35; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .q-meta { font-size: 13px; color: var(--dim); }

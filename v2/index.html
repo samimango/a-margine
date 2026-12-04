@@ -3,12 +3,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://script.google.com https://*.googleusercontent.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://server.arcgisonline.com https://*.basemaps.cartocdn.com; connect-src 'self' https://script.google.com https://*.googleusercontent.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Bibbia Studio">
-<meta name="theme-color" content="#ffffff">
-<title>Bibbia Studio</title>
+<meta name="apple-mobile-web-app-title" content="Studio β">
+<meta name="theme-color" content="#f6f1e7">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<title>Bibbia Studio β</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body class="mode-lettura" data-face="iowan" data-sec="bibbia">
@@ -36,7 +40,7 @@
   <a class="pill pane-open" id="pane-open" href="../" hidden>Apri nella versione attuale</a>
 </section>
 <nav class="tabs" id="tabs" aria-label="Sezioni">
-  <p class="brand" aria-hidden="true">Bibbia Studio</p>
+  <p class="brand" aria-hidden="true">Bibbia Studio β</p>
   <button data-sec="home"><span class="ti" data-ico="home"></span><span class="tl">Home</span></button>
   <button data-sec="bibbia" aria-current="page"><span class="ti" data-ico="book"></span><span class="tl">Bibbia</span></button>
   <button data-sec="cerca"><span class="ti" data-ico="search"></span><span class="tl">Cerca</span></button>

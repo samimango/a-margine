@@ -439,20 +439,26 @@ function renderMore() {
   rm.addEventListener('click', () => { for (const id of selectedIds(bk, ch)) notes.saveNote(id, {color: null}, true); repaint(); renderActions(); toast('Colore tolto'); });
   box.append(rm);
   // meditazioni del versetto
-  const meds = (medIndex(bk, ch).get(first) || []);
+  const meds = selMeds();
   const h1 = sub('Meditazioni del versetto');
   box.append(h1);
-  if (!meds.length) box.append(sub('Nessuna ancora. Tocca «Meditazione» per scriverne una.', true));
+  if (!meds.length) box.append(sub('Nessuna ancora. Tocca «Nuova meditazione» per scriverne una.', true));
   for (const id of meds) {
     const [f, t] = notes.bounds(id);
     const r = rowBtn();
     const txt = notes.record(id).note || '';
     const head = document.createElement('span'); head.className = 'grow'; head.textContent = fmtRef({book: bk, ch, v1: f, v2: t});
     const prev = document.createElement('span'); prev.className = 'prev'; prev.textContent = txt.length > 90 ? txt.slice(0, 90) + '…' : txt;
+    r.classList.add('med-row');
     r.replaceChildren(head, prev);
     r.addEventListener('click', () => editor.open({id, b: bk, c: ch, from: f, to: t}));
     box.append(r);
   }
+  const nuova = rowBtn();
+  nuova.className = 'row nuova-med';
+  nuova.textContent = 'Nuova meditazione';
+  nuova.addEventListener('click', newMeditationForSelection);
+  box.append(nuova);
   // riferimenti incrociati
   box.append(sub('Riferimenti incrociati'));
   xref.refsOf(bk, ch, first).then(list => {
@@ -531,11 +537,26 @@ function openRefsSheet(span) {
 }
 
 /* ---------- Meditazione: editor a schermo intero (editor.js) ---------- */
+/* Meditazioni che includono l'intera selezione (anche più di una sullo stesso versetto) */
+function selMeds() {
+  const b = selBook(); if (!b) return [];
+  const ns = selArr(), from = ns[0], to = ns[ns.length - 1];
+  return (medIndex(b[0], b[1]).get(from) || []).filter(id => { const [f, t] = notes.bounds(id); return f <= from && t >= to; });
+}
+/* «Nota»: nessuna → ne crea una; una → la apre; più d'una → espande la barra sulla lista */
 function openEditorForSelection() {
   const b = selBook(); if (!b) return;
   const ns = selArr(), from = ns[0], to = ns[ns.length - 1];
-  const existing = (medIndex(b[0], b[1]).get(from) || []).find(id => { const [f, t] = notes.bounds(id); return f === from && t === to; });
-  editor.open({id: existing || null, b: b[0], c: b[1], from, to});
+  const meds = selMeds();
+  if (meds.length > 1) { toggleExpand(true); return; }
+  if (meds.length === 1) { const [f, t] = notes.bounds(meds[0]); editor.open({id: meds[0], b: b[0], c: b[1], from: f, to: t}); return; }
+  editor.open({id: null, b: b[0], c: b[1], from, to});
+}
+/* Nuova meditazione sulla selezione: stesso formato della vecchia app (id = libro.cap.da.a.uuid) */
+function newMeditationForSelection() {
+  const b = selBook(); if (!b) return;
+  const ns = selArr();
+  editor.open({id: null, b: b[0], c: b[1], from: ns[0], to: ns[ns.length - 1]});
 }
 
 /* ---------- Parole spiegate ---------- */

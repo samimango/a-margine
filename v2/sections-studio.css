@@ -37,7 +37,7 @@
 .st-back .chev { margin: 0; color: var(--accent-text); transform: rotate(135deg) translate(-1px, 1px); }
 .st-entry-head { margin: 4px 0 10px; }
 .st-kicker { margin: 0; font-size: 13px; color: var(--dim); }
-.st-entry-title { margin: 2px 0 0; font: 600 32px/1.15 var(--face, Georgia, serif); }
+.st-entry-title { margin: 2px 0 0; font: 700 34px/1.1 var(--ui); letter-spacing: -.01em; }
 .st-row { padding: 10px 0; border-bottom: .5px solid var(--line); }
 .st-row-k { margin: 0 0 2px; font-size: 13px; color: var(--dim); }
 .st-row-v { margin: 0; font-size: 16px; line-height: 1.5; }
@@ -70,7 +70,7 @@
 /* ---------- Home ---------- */
 .hm-head { padding: 4px 0 2px; }
 .hm-date { margin: 0; font-size: 13px; color: var(--dim); text-transform: capitalize; }
-.hm-title { margin: 2px 0 6px; font: 600 40px/1.1 var(--face, Georgia, serif); letter-spacing: -.01em; }
+.hm-title { margin: 2px 0 6px; font: 700 34px/1.1 var(--ui); letter-spacing: -.01em; }
 .hm-sec { margin: 22px 0 0; }
 .hm-sec-t { margin: 0 4px 8px; font-size: 13px; font-weight: 600; color: var(--dim); }
 .hm-quiet { margin: 4px 4px 0; color: var(--dim); font-size: 14px; line-height: 1.45; }
@@ -101,6 +101,6 @@
 
 @media (min-width: 900px) {
   .st-h1 { font-size: 40px; }
-  .st-entry-title { font-size: 38px; }
-  .hm-title { font-size: 46px; }
+  .st-entry-title { font-size: 40px; }
+  .hm-title { font-size: 40px; }
 }

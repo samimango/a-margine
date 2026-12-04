@@ -52,8 +52,8 @@ export function mount(el, ctx) {
     const [b, c, f] = id.startsWith('free.') ? [null, null, 0] : idParts(id);
     const r = h('button', {class: 'row q-row', type: 'button'});
     const txt = h('span', {class: 'grow'}, h('span', {class: 'q-title', text: firstLine(rec.note)}), h('span', {class: 'q-meta', text: [notes.ref(id), dayFmt(rec.t)].filter(Boolean).join(' · ')}));
-    if (rec.color != null) r.append(h('span', {class: 'dot k' + rec.color, 'aria-hidden': 'true'}));
-    r.append(txt);
+    // il segno del colore occupa sempre lo stesso spazio, così i titoli restano allineati
+    r.append(rec.color != null ? h('span', {class: 'dot k' + rec.color, 'aria-hidden': 'true'}) : h('span', {class: 'dot dot-none', 'aria-hidden': 'true'}), txt);
     r.addEventListener('click', () => openNote(id));
     return {node: r, b, c, f, t: rec.t || 0, color: rec.color ?? 9};
   }
