@@ -1,0 +1,21 @@
+/* Traduzioni (fase 5): seconda traduzione sul telefono (sotto ogni versetto) e colonne allineate su iPad e PC. */
+
+/* Telefono: la seconda traduzione è un blocco piccolo e grigio sotto il versetto */
+.cmp-line { display: block; margin: .05em 0 .35em; font-size: .78em; line-height: 1.45; color: var(--dim); font-family: var(--ui); }
+.cmp-tag { font-size: .85em; font-weight: 700; letter-spacing: .02em; margin-right: .35em; color: var(--dim); }
+
+/* Schermo largo (≥900 px): ogni riga è un versetto, due celle affiancate */
+.cmp-head { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; font-family: var(--ui); font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--dim); padding: 0 0 .4em; border-bottom: .5px solid var(--line); margin-bottom: .6em; }
+.cmp-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; row-gap: 0; align-items: start; }
+.cmp-grid > .cap { float: none; grid-column: 1 / -1; display: block; margin: 0 0 .1em; }
+.cmp-grid > .v { padding: .1em 0 .55em; }
+.cmp-grid > .v.cmp { color: var(--ink); }
+.cmp-grid > .v.cmp .vn { display: none; }
+
+/* Nota: numerazione diversa dalla Riveduta 2020 in questo capitolo */
+.cmp-note { margin: .4em 0 .8em; font-family: var(--ui); font-size: 13px; line-height: 1.4; color: var(--dim); text-align: center; }
+
+/* Crediti e licenze */
+.tr-credit { padding: 10px 0; border-bottom: .5px solid var(--line); }
+.tr-credit p { margin: 0 0 4px; font-size: 14px; line-height: 1.45; color: var(--ink); }
+.tr-credit-h { font-weight: 600; }
