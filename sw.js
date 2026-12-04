@@ -31,7 +31,8 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const keep = [await version(), FONT_CACHE];
-    for (const k of await caches.keys()) if (!keep.includes(k)) await caches.delete(k);
+    /* solo le cache di questa app (prefisso «margine-»): quelle di /v2/ («bibbia-studio-…») non si toccano */
+    for (const k of await caches.keys()) if (k.startsWith('margine-') && !keep.includes(k)) await caches.delete(k);
     await self.clients.claim();
   })());
 });

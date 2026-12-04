@@ -19,8 +19,8 @@
   --turn-h: 44px; --turn-gap: 8px;     /* altezza dei pulsanti Precedente/Successivo e distanza dalla barra sezioni */
 }
 /* Temi: Chiaro (#FFFFFF / #1a1a1a), Seppia (#F5EEDC / #3b2f22), Scuro (#121212 / #e8e6e3) */
-html[data-theme="light"] { --outer: #f7f7f5; --bg: #ffffff; --ink: #1a1a1a; --dim: #7b7b80; --line: rgba(0, 0, 0, .12); --chrome: rgba(255, 255, 255, .94); --panel: #ffffff; --chip: rgba(118, 118, 128, .12); }
-html[data-theme="paper"] { --outer: #ebe3cd; --bg: #f5eedc; --ink: #3b2f22; --dim: #8b7a62; --line: rgba(60, 45, 20, .16); --chrome: rgba(245, 238, 220, .94); --panel: #f5eedc; --chip: rgba(90, 70, 40, .1); --pill: rgba(245, 238, 220, .74); }
+html[data-theme="light"] { --outer: #f7f7f5; --bg: #ffffff; --ink: #1a1a1a; --dim: #6b6b70; --line: rgba(0, 0, 0, .12); --chrome: rgba(255, 255, 255, .94); --panel: #ffffff; --chip: rgba(118, 118, 128, .12); }
+html[data-theme="paper"] { --outer: #ebe3cd; --bg: #f5eedc; --ink: #3b2f22; --dim: #6f604a; --line: rgba(60, 45, 20, .16); --chrome: rgba(245, 238, 220, .94); --panel: #f5eedc; --chip: rgba(90, 70, 40, .1); --pill: rgba(245, 238, 220, .74); }
 html[data-theme="dark"] { --outer: #0b0b0b; --bg: #121212; --ink: #e8e6e3; --dim: #8e8b87; --line: rgba(255, 255, 255, .14); --chrome: rgba(18, 18, 18, .94); --panel: #1c1c1e; --chip: rgba(255, 255, 255, .08); --pill: rgba(44, 44, 48, .72); }
 /* Evidenziazioni: stessi colori dell'app precedente (d1..d5 pallino, c1..c5 fondo) */
 html[data-theme="light"] .k0, html[data-theme="paper"] .k0, .dot.k0 { --d: #d4a62a; }
@@ -337,3 +337,7 @@ button:not(:disabled):not(.dot):active, .row:active, .sec-row:active, .st-li:act
 .ed-confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 6px 16px 0; font-size: 14px; }
 .ed-confirm p { width: 100%; margin: 0 0 4px; text-align: center; }
 .ed-confirm .pill { display: inline-block; margin: 0; }
+
+/* Tastiera: anello di focus sul versetto */
+.v:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 3px; }
+.panel:focus { outline: none; }

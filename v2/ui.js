@@ -40,9 +40,27 @@ export function toast(msg, ms = 2200) {
 const sheetEl = () => document.getElementById('sheet');
 let closeTimer = 0, onCloseFn = null;
 const phoneNow = () => !matchMedia('(min-width: 900px)').matches;
+/* Focus: con un foglio aperto il resto della pagina è inerte (Tab e VoiceOver restano nel foglio); alla chiusura il focus torna
+   al pulsante da cui il foglio è partito. */
+let opener = null, inerted = [];
+function inertBackground(on) {
+  for (const el of inerted) el.inert = false;
+  inerted = [];
+  if (!on) return;
+  for (const el of document.body.children) {
+    if (el.id === 'sheet' || el.id === 'toast' || el.classList.contains('toast') || /^(SCRIPT|STYLE|LINK|NOSCRIPT)$/.test(el.tagName) || el.inert) continue;
+    el.inert = true; inerted.push(el);
+  }
+}
+function restoreFocus() {
+  const o = opener; opener = null;
+  if (o && o.isConnected && !o.closest('[inert]') && !o.hidden) { try { o.focus({preventScroll: true}); } catch { /* ok */ } }
+}
 export function openSheet({title = '', dir = 'bottom', build, onClose}) {
-  closeSheet(true);
   const root = sheetEl();
+  const replacing = !root.hidden;
+  if (!replacing) opener = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
+  closeSheet(true, true);
   const body = document.createElement('div');
   body.className = 'sheet-body';
   const grab = document.createElement('div');
@@ -51,6 +69,8 @@ export function openSheet({title = '', dir = 'bottom', build, onClose}) {
   const panel = document.createElement('div');
   panel.className = 'panel ' + dir;
   panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
+  panel.tabIndex = -1;
   panel.setAttribute('aria-label', title || 'Pannello');
   const head = document.createElement('div');
   head.className = 'sheet-head';
@@ -70,6 +90,8 @@ export function openSheet({title = '', dir = 'bottom', build, onClose}) {
   // il fotogramma iniziale (fuori schermo) deve essere disegnato prima di aprire: così la molla parte davvero
   void panel.offsetWidth;
   root.classList.add('open');
+  inertBackground(true);
+  panel.focus({preventScroll: true});
   return {close: closeSheet, body, head};
 }
 
@@ -115,9 +137,10 @@ function dragSheet(root, panel, body, dir) {
   panel.addEventListener('pointerup', e => end(e, false));
   panel.addEventListener('pointercancel', e => end(e, true));
 }
-export function closeSheet(silent = false) {
+export function closeSheet(silent = false, replacing = false) {
   const root = sheetEl();
   if (root.hidden) return;
+  if (!replacing) { inertBackground(false); restoreFocus(); }
   root.classList.remove('open', 'dragging');
   clearTimeout(closeTimer);
   const cb = onCloseFn; onCloseFn = null;

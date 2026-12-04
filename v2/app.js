@@ -151,6 +151,7 @@ function cmpVerseEl(b, c, n, alt) {
   return span;
 }
 /* Classi del versetto: colore, selezione, segno di meditazione (il segno sta in CSS dove serve) */
+let rovingEl = null;
 function paintVerse(span, b, c, n, meds) {
   const rec = notes.record(idOf(b, c, n));
   const cls = ['v'];
@@ -158,6 +159,11 @@ function paintVerse(span, b, c, n, meds) {
   if (rec.color != null) cls.push('k' + rec.color);
   if (selKey === b + '.' + c && sel.has(n)) cls.push('sel');
   span.className = cls.join(' ');
+  if (!span.classList.contains('cmp')) {   // tastiera e VoiceOver: il versetto è un pulsante selezionabile; nella sequenza di Tab ce n'è uno solo (vedi roving)
+    span.setAttribute('role', 'button');
+    span.setAttribute('aria-pressed', String(cls.includes('sel')));
+    if (span !== rovingEl) span.tabIndex = -1;
+  }
   const has = meds.has(n) && !span.classList.contains('cmp');
   let mark = span.querySelector(':scope > .mn');
   if (has && !mark) { mark = document.createElement('i'); mark.className = 'mn'; mark.setAttribute('aria-label', 'Meditazione'); span.prepend(mark); }
@@ -355,6 +361,40 @@ function trackScroll() {
     clearTimeout(posTimer);
     posTimer = setTimeout(savePos, 350);
     if (cont()) maybeMore();
+  });
+}
+
+/* ---------- Tastiera: un solo versetto nella sequenza di Tab (roving tabindex), frecce per spostarsi, Invio o Spazio per selezionare ---------- */
+const verseEls = () => [...$('text').querySelectorAll('.chap:not(.chap-missing) .v:not(.cmp)')];
+function setRoving(el) {
+  if (rovingEl && rovingEl !== el && rovingEl.isConnected) rovingEl.tabIndex = -1;
+  rovingEl = el; if (el) el.tabIndex = 0;
+}
+let rovingRaf = 0;
+function ensureRoving() {
+  cancelAnimationFrame(rovingRaf);
+  rovingRaf = requestAnimationFrame(() => {
+    if (rovingEl && rovingEl.isConnected) return;
+    setRoving(verseEls()[0] || null);
+  });
+}
+function setupVerseKeys() {
+  const text = $('text');
+  new MutationObserver(ensureRoving).observe(text, {childList: true, subtree: true});
+  ensureRoving();
+  text.addEventListener('focusin', e => { const v = e.target.closest?.('.v:not(.cmp)'); if (v) setRoving(v); });
+  text.addEventListener('keydown', e => {
+    const v = e.target.closest?.('.v:not(.cmp)'); if (!v || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapVerse(v); return; }
+    if (e.key === 'Escape') { if (sel.size) { e.preventDefault(); clearSel(); } return; }
+    const all = verseEls(), i = all.indexOf(v);
+    let j = i;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') j = Math.min(all.length - 1, i + 1);
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') j = Math.max(0, i - 1);
+    else if (e.key === 'Home') j = 0; else if (e.key === 'End') j = all.length - 1;
+    else return;
+    e.preventDefault();
+    if (j !== i) { setRoving(all[j]); all[j].focus({preventScroll: false}); }
   });
 }
 
@@ -870,6 +910,11 @@ function setupEdgeBack() {
     if (!s.on) return;
     const el = s.tg.el, v = s.dx / Math.max(16, e.timeStamp - s.t0);
     const commit = !cancel && (s.dx > innerWidth * 0.35 || v > 0.5);
+    if (reduced()) {       // «Riduci movimento»: il gesto resta, ma al rilascio niente scorrimento di 220 ms
+      el.style.transform = '';
+      if (commit) { if (el === ed) ed.dataset.quietAt = String(performance.now()); s.tg.act(); }
+      return;
+    }
     const to = commit ? 'translate3d(100%,0,0)' : 'translate3d(0px,0,0)';
     el.style.transform = to;
     const a = el.animate([{transform: `translate3d(${Math.max(0, s.dx)}px,0,0)`}, {transform: to}], {duration: 220, easing: EASE, fill: 'forwards'});
@@ -1017,7 +1062,7 @@ function bind() {
   on('config:changed', paintConn);
   $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) showSection(b.dataset.sec); });
   $('conn').addEventListener('click', openConnect);
-  setupReaderSwipe(); setupEdgeBack(); setupPush(); setupEditorExit();
+  setupReaderSwipe(); setupEdgeBack(); setupPush(); setupEditorExit(); setupVerseKeys();
   // indicatore generale: una riga discreta in cima quando il telefono non ha rete
   const offl = $('offline'), paintOffline = () => { offl.hidden = navigator.onLine !== false; };
   window.addEventListener('online', paintOffline); window.addEventListener('offline', paintOffline); paintOffline();
