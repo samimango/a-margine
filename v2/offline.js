@@ -15,6 +15,8 @@ import {h} from './core/dom.js';
 const K = 'margine.v2.offline';
 const CHAP_DB = 'margine-cache', CHAP_STORE = 'chapters';
 const TIT_DB = 'margine-v2-titoli', TIT_STORE = 'titoli';
+const KK = 'margine.v2.offline.keys';        // capitoli scaricati da questa funzione (gli altri sono letti online e non si toccano)
+const ownKeys = () => { const a = store.getJson(KK, [], 'array'); return Array.isArray(a) ? a : []; };
 const ME = Math.random().toString(36).slice(2);
 const LEASE_MS = 20000;                     // una scheda che non dà segni di vita per 20 s non blocca le altre
 const RETRY_LATER_MS = 60000;               // dopo errori ripetuti, un nuovo tentativo automatico
@@ -88,11 +90,11 @@ async function idbPut(name, store, key, value) {
     tx.onerror = tx.onabort = () => reject(tx.error || Error('Salvataggio non riuscito.'));
   });
 }
-async function idbClear(name, store) {
+async function idbDelete(name, store, keys) {
   const db = await openDb(name, store);
   await new Promise((resolve, reject) => {
     const tx = db.transaction(store, 'readwrite');
-    tx.objectStore(store).clear();
+    keys.forEach(k => tx.objectStore(store).delete(k));
     tx.oncomplete = resolve;
     tx.onerror = tx.onabort = () => reject(tx.error || Error('Eliminazione non riuscita.'));
   });
@@ -107,6 +109,7 @@ async function grab(b, c, key) {
   const titles = parseTitles(html, b, c);
   await idbPut(CHAP_DB, CHAP_STORE, key, {text, saved: Date.now()});
   await idbPut(TIT_DB, TIT_STORE, key, {titoli: titles, salvato: Date.now()});
+  const mine = ownKeys(); if (!mine.includes(key)) { mine.push(key); store.setJson(KK, mine); }
   return enc(text) + enc(titles);
 }
 /* Tre nuovi tentativi con attesa crescente; quota e chiave non si ritentano; riferimento rifiutato o senza versetti si salta */
@@ -202,12 +205,14 @@ export function start() {
 }
 export function pause() { set({state: 'paused', owner: null, msg: 'In pausa. Riprendi quando vuoi.'}); }
 
-/* Elimina la copia offline: svuota la cache dei capitoli (anche quelli letti online) e quella dei titoli */
+/* Elimina la copia offline: toglie solo i capitoli scaricati da questa funzione, non quelli letti online */
 export async function remove() {
-  set({state: 'idle', owner: null, next: 0, done: 0, bytes: 0, missing: 0, avg: 0, msg: ''});
-  await idbClear(CHAP_DB, CHAP_STORE).catch(() => {});
-  await idbClear(TIT_DB, TIT_STORE).catch(() => {});
-  set({done: 0});
+  const mine = ownKeys();
+  await idbDelete(CHAP_DB, CHAP_STORE, mine).catch(() => {});
+  await idbDelete(TIT_DB, TIT_STORE, mine).catch(() => {});
+  store.setJson(KK, []);
+  const left = (await chapters.cachedSections().catch(() => [])).length;
+  set({state: 'idle', owner: null, next: 0, done: left, bytes: 0, missing: 0, avg: 0, msg: ''});
 }
 
 /* Stima dello spazio (navigator.storage.estimate): quanto usa l'app e quanto il browser concede */
@@ -273,7 +278,7 @@ function paintSheet(body) {
     } else if (s.state !== 'done' || (s.done || 0) < total) {
       actions.append(btn(done ? 'Riprendi' : 'Scarica tutta la Bibbia', () => { start(); paint(); }, 'solid'));
     }
-    if (done || s.state === 'done') {
+    if (ownKeys().length) {
       if (confirming) {
         actions.append(btn('Sì, elimina', async () => { confirming = false; await remove(); paint(); }, 'solid'),
           btn('Annulla', () => { confirming = false; paint(); }));

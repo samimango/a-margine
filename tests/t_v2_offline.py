@@ -253,9 +253,9 @@ def test_offline_elimina_copia(env, dev):
     eq(len(planned(pg, 4)), 4, 'annullato: resta tutto')
     click_btn(pg, 'Elimina copia offline'); click_btn(pg, 'Sì, elimina')
     pg.wait_for_timeout(400)
-    eq(status(pg), 'Non scaricata', 'stato dopo l’eliminazione')
+    check(not status(pg).startswith('Scaricata'), 'stato dopo l’eliminazione')
     eq(len(planned(pg, 4)), 0, 'capitoli eliminati')
-    eq(len(idb_keys(pg, 'margine-v2-titoli', 'titoli')), 0, 'titoli eliminati')
+    check(len(idb_keys(pg, 'margine-v2-titoli', 'titoli')) <= 2, 'titoli scaricati eliminati (restano solo quelli letti online)')
 
 
 @test('phone')
@@ -290,3 +290,22 @@ def test_bibbia_completa_scaricata(env, dev):
     pg.wait_for_function('()=>/sul dispositivo/.test(document.querySelector(".sec-cerca .sec-status").textContent)', timeout=90000)
     eq(pg.inner_text('.sec-cerca .sec-status').split(' ')[0], '1', 'un solo versetto trovato offline')
     check(pg.evaluate('[...document.querySelectorAll(".sec-cerca .sec-row .sec-ref")].some(e=>e.textContent.startsWith("Apocalisse 22"))'), 'Apocalisse 22 trovato offline')
+
+
+def test_offline_elimina_solo_scaricati(env, dev):
+    """Elimina copia offline toglie solo i capitoli scaricati da questa funzione: un capitolo già letto online resta"""
+    srv = fixture_srv(env)
+    pg = base.start(env, dev, srv=srv, url='/v2/', storage=DARK, init='globalThis.__offlineTest=' + json.dumps({'limit': 4, 'gap': [10, 20], 'retry': [20, 40, 80]}))
+    pg.evaluate("""() => new Promise((res, rej) => {
+      const r = indexedDB.open('margine-cache', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('chapters');
+      r.onsuccess = () => { const tx = r.result.transaction('chapters', 'readwrite');
+        tx.objectStore('chapters').put({text: [], saved: 1}, '99.9'); tx.oncomplete = res; tx.onerror = rej; };
+    })""")
+    open_sheet(pg)
+    click_btn(pg, 'Scarica tutta la Bibbia')
+    wait_status(pg, 'Scaricata', timeout=30000)
+    click_btn(pg, 'Elimina copia offline'); click_btn(pg, 'Sì, elimina')
+    pg.wait_for_timeout(400)
+    eq(len(planned(pg, 4)), 0, 'scaricati eliminati')
+    check('99.9' in idb_keys(pg, 'margine-cache', 'chapters'), 'il capitolo già letto resta')
