@@ -13,7 +13,7 @@ const LAZY = ['data/measures.json', 'data/places.json', 'data/people.json', ...A
 const CACHE_PREFIX = 'bibbia-studio-';
 /* VERSION: data e ora del rilascio. Va aggiornata a ogni pubblicazione: cambia il nome della cache e i telefoni
    scaricano i file nuovi (l'hash di questo file non basta, perché app.js e gli altri moduli cambiano da soli). */
-const VERSION = '2026-12-04-3';
+const VERSION = '2026-12-04-4';
 const version = () => CACHE_PREFIX + VERSION;
 self.addEventListener('install', e => {
   e.waitUntil((async () => {

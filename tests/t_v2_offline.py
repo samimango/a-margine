@@ -76,7 +76,7 @@ def test_offline_scarica_titoli_e_cache(env, dev):
     eq(status(pg), 'Non scaricata', 'stato iniziale')
     check(has_btn(pg, 'Scarica tutta la Bibbia'), 'pulsante di avvio')
     click_btn(pg, 'Scarica tutta la Bibbia')
-    wait_status(pg, 'Scaricata')
+    wait_status(pg, 'Pronta offline')
     refs = dl_refs(srv)
     eq(len(refs), 12, 'una richiesta per capitolo (12)')
     eq(len(set(refs)), 12, 'nessun capitolo chiesto due volte')
@@ -89,16 +89,16 @@ def test_offline_scarica_titoli_e_cache(env, dev):
     check(row and row['text'].get('0.1.1', '').startswith('Nel principio'), 'testo salvato nel formato della cache')
     tit = idb_get(pg, 'margine-v2-titoli', 'titoli', '0.1')
     eq(tit['titoli'], {'0.1.1': ['La creazione']}, 'titoli presi dalla stessa risposta')
-    check(pg.inner_text('#sheet .of-status').startswith('Scaricata · '), 'stato finale con dimensione')
+    check(pg.inner_text('#sheet .of-status').startswith('Pronta offline · '), 'stato finale con dimensione')
     check('MB' in pg.inner_text('#sheet .of-status'), 'dimensione in MB')
     check('Spazio usato' in pg.inner_text('#sheet'), 'stima dello spazio (navigator.storage.estimate)')
     # la riga «Bibbia offline» in Home › Impostazioni mostra lo stesso stato
     pg.keyboard.press('Escape'); pg.wait_for_timeout(350)
     pg.click('#tabs [data-sec="home"]'); pg.wait_for_timeout(200)
-    pg.wait_for_function('()=>{const r=[...document.querySelectorAll(".hm-row")].find(x=>x.textContent.includes("Bibbia offline"));return r&&r.querySelector(".hm-row-v").textContent.startsWith("Scaricata")}', timeout=8000)
+    pg.wait_for_function('()=>{const r=[...document.querySelectorAll(".hm-row")].find(x=>x.textContent.includes("Bibbia offline"));return r&&r.querySelector(".hm-row-v").textContent.startsWith("Pronta")}', timeout=8000)
     pg.evaluate('()=>[...document.querySelectorAll(".hm-row")].find(x=>x.textContent.includes("Bibbia offline")).click()')
     pg.wait_for_selector('#sheet .of-status', timeout=5000)
-    check('Scaricata' in pg.inner_text('#sheet .of-status'), 'il foglio si apre anche da Home › Impostazioni')
+    check('Pronta offline' in pg.inner_text('#sheet .of-status'), 'il foglio si apre anche da Home › Impostazioni')
     demo(pg, 'offline-fine-390x844')
 
 
@@ -125,7 +125,7 @@ def test_offline_avanzamento_pausa_ripresa(env, dev):
     eq(n2, n1, 'in pausa nessuna richiesta nuova')
     check(has_btn(pg, 'Riprendi'), 'pulsante Riprendi')
     click_btn(pg, 'Riprendi')
-    wait_status(pg, 'Scaricata', timeout=60000)
+    wait_status(pg, 'Pronta offline', timeout=60000)
     refs = dl_refs(srv)
     eq(len(set(refs)), 40, 'tutti i 40 capitoli, uno per volta')
     eq(len(refs), 40, 'nessuna richiesta ripetuta dopo la pausa')
@@ -169,7 +169,7 @@ def test_offline_rete_persa_e_ritorno(env, dev):
     pg.wait_for_timeout(1200)
     eq(len(dl_refs(srv)), n1, 'offline: nessuna richiesta')
     pg.context.set_offline(False)
-    wait_status(pg, 'Scaricata', timeout=60000)
+    wait_status(pg, 'Pronta offline', timeout=60000)
     eq(len(planned(pg, 30)), 30, 'tutti i capitoli dopo il ritorno della rete')
 
 
@@ -212,7 +212,7 @@ def test_offline_errori_ritenta(env, dev):
     pg = base.start(env, dev, srv=srv, url='/v2/', storage=DARK, init='globalThis.__offlineTest=' + json.dumps({'limit': 5, 'gap': [10, 20], 'retry': [20, 40, 80]}))
     open_sheet(pg)
     click_btn(pg, 'Scarica tutta la Bibbia')
-    wait_status(pg, 'Scaricata', timeout=30000)
+    wait_status(pg, 'Pronta offline', timeout=30000)
     eq(fails['n'], 2, 'due richieste interrotte')
     eq(len(planned(pg, 5)), 5, 'tutti i 5 capitoli nonostante gli errori')
     eq(len(set(dl_refs(srv))), 5, 'capitoli distinti')
@@ -225,7 +225,7 @@ def test_offline_lettura_e_ricerca(env, dev):
     pg = base.start(env, dev, srv=srv, url='/v2/', storage=DARK, init='globalThis.__offlineTest=' + json.dumps({'limit': 3, 'gap': [10, 20], 'retry': [20, 40, 80]}))
     open_sheet(pg)
     click_btn(pg, 'Scarica tutta la Bibbia')
-    wait_status(pg, 'Scaricata', timeout=30000)
+    wait_status(pg, 'Pronta offline', timeout=30000)
     pg.keyboard.press('Escape'); pg.wait_for_timeout(350)
     pg.context.set_offline(True)
     pg.click('#tabs [data-sec="home"]'); pg.click('.hm-cov[aria-label="Genesi"]'); pg.wait_for_selector('#text .v', timeout=8000)   # Genesi 1: letto dalla copia offline
@@ -245,7 +245,7 @@ def test_offline_elimina_copia(env, dev):
     pg = base.start(env, dev, srv=srv, url='/v2/', storage=DARK, init='globalThis.__offlineTest=' + json.dumps({'limit': 4, 'gap': [10, 20], 'retry': [20, 40, 80]}))
     open_sheet(pg)
     click_btn(pg, 'Scarica tutta la Bibbia')
-    wait_status(pg, 'Scaricata', timeout=30000)
+    wait_status(pg, 'Pronta offline', timeout=30000)
     eq(len(planned(pg, 4)), 4, 'prima: 4 capitoli')
     click_btn(pg, 'Elimina copia offline')
     check(has_btn(pg, 'Sì, elimina') and has_btn(pg, 'Annulla'), 'chiede conferma')
@@ -253,7 +253,7 @@ def test_offline_elimina_copia(env, dev):
     eq(len(planned(pg, 4)), 4, 'annullato: resta tutto')
     click_btn(pg, 'Elimina copia offline'); click_btn(pg, 'Sì, elimina')
     pg.wait_for_timeout(400)
-    check(not status(pg).startswith('Scaricata'), 'stato dopo l’eliminazione')
+    check(not status(pg).startswith('Pronta'), 'stato dopo l’eliminazione')
     eq(len(planned(pg, 4)), 0, 'capitoli eliminati')
     check(len(idb_keys(pg, 'margine-v2-titoli', 'titoli')) <= 2, 'titoli scaricati eliminati (restano solo quelli letti online)')
 
@@ -276,7 +276,7 @@ def test_bibbia_completa_scaricata(env, dev):
     pg = base.start(env, dev, srv=srv, url='/v2/', storage=DARK, init='globalThis.__offlineTest=' + json.dumps({'gap': [0, 0], 'retry': [20, 40, 80]}))
     open_sheet(pg)
     click_btn(pg, 'Scarica tutta la Bibbia')
-    wait_status(pg, 'Scaricata', timeout=170000)
+    wait_status(pg, 'Pronta offline', timeout=170000)
     eq(len(set(chapter_refs(srv))), TOTAL, 'ognuno dei 1.189 capitoli chiesto')
     check(len(chapter_refs(srv)) <= TOTAL + 2, 'al più le richieste di precaricamento del lettore in più')
     eq(len(planned(pg, TOTAL)), TOTAL, 'tutti in cache')
@@ -292,6 +292,7 @@ def test_bibbia_completa_scaricata(env, dev):
     check(pg.evaluate('[...document.querySelectorAll(".sec-cerca .sec-row .sec-ref")].some(e=>e.textContent.startsWith("Apocalisse 22"))'), 'Apocalisse 22 trovato offline')
 
 
+@test('phone')
 def test_offline_elimina_solo_scaricati(env, dev):
     """Elimina copia offline toglie solo i capitoli scaricati da questa funzione: un capitolo già letto online resta"""
     srv = fixture_srv(env)
@@ -304,8 +305,29 @@ def test_offline_elimina_solo_scaricati(env, dev):
     })""")
     open_sheet(pg)
     click_btn(pg, 'Scarica tutta la Bibbia')
-    wait_status(pg, 'Scaricata', timeout=30000)
+    wait_status(pg, 'Pronta offline', timeout=30000)
     click_btn(pg, 'Elimina copia offline'); click_btn(pg, 'Sì, elimina')
     pg.wait_for_timeout(400)
     eq(len(planned(pg, 4)), 0, 'scaricati eliminati')
     check('99.9' in idb_keys(pg, 'margine-cache', 'chapters'), 'il capitolo già letto resta')
+
+
+@test('phone')
+def test_offline_sospeso_e_ripreso(env, dev):
+    """Uscire dall'app (pagina nascosta) sospende il download con un avviso; al rientro riprende da solo senza riscaricare i capitoli salvati"""
+    srv = fixture_srv(env)
+    pg = base.start(env, dev, srv=srv, url='/v2/', storage=DARK, init='globalThis.__offlineTest=' + json.dumps({'limit': 12, 'gap': [300, 400], 'retry': [20, 40, 80]}))
+    open_sheet(pg)
+    click_btn(pg, 'Scarica tutta la Bibbia')
+    pg.wait_for_function('()=>/Scaricamento · [1-9]/.test(document.body.innerText)', timeout=15000)
+    pg.evaluate("()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))}")
+    pg.wait_for_timeout(300)
+    check('Sospeso' in pg.inner_text('body'), 'avviso di sospensione')
+    n1 = len(chapter_refs(srv)); pg.wait_for_timeout(1500)
+    eq(len(chapter_refs(srv)), n1, 'in sospensione non scarica')
+    pg.evaluate("()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});document.dispatchEvent(new Event('visibilitychange'))}")
+    wait_status(pg, 'Pronta offline', timeout=40000)
+    refs = chapter_refs(srv)
+    from collections import Counter
+    dup = [k for k, v in Counter(refs).items() if v > 1]
+    check(len(dup) <= 1, 'riscaricati: ' + str(dup) + ' su ' + str(len(refs)))

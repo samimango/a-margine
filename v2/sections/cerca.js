@@ -5,6 +5,7 @@
 import * as api from '../core/api.js';
 import * as chapters from '../core/chapters.js';
 import * as notes from '../core/notes.js';
+import * as offline from '../offline.js';
 import {names, parseRef, fmtRef, norm, bounds} from '../core/bible.js';
 import {h} from '../core/dom.js';
 import {openSheet, closeSheet, segmented} from '../ui.js';
@@ -132,7 +133,7 @@ export function mount(el, ctx) {
       if (re.test(text)) found.push({id, b, c, v, text});
     }
     found.sort((x, y) => x.b - y.b || x.c - y.c || x.v - y.v);
-    return found.slice(0, MAX_LOCAL);
+    return found.slice(0, offline.isComplete() ? 1000 : MAX_LOCAL);
   }
 
   function localNotes(term) {
@@ -185,7 +186,9 @@ export function mount(el, ctx) {
       extra = ids.length ? ' · ' + ids.length + ' nelle meditazioni' : '';
     }
     const localLine = (st.localCount ? st.localCount + ' versetti sul dispositivo' : 'Nessun versetto sul dispositivo') + extra;
-    if (api.isConfigured()) {
+    if (offline.isComplete()) {
+      status.textContent = localLine + ' · cercato in tutta la Bibbia, senza Google.';
+    } else if (api.isConfigured()) {
       status.textContent = localLine + ' · ricerca in tutta la Bibbia…';
       try {
         await onlineBible(term, token, append);

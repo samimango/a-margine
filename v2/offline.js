@@ -55,7 +55,7 @@ function set(patch) {
 /* Testo della riga di stato: «Non scaricata», «1.034 di 1.189 capitoli», «Scaricata · 5,1 MB» */
 export function statusText() {
   const s = get(), total = s.total || TOTAL, done = s.done || 0;
-  if (s.state === 'done') return 'Scaricata · ' + mb(s.bytes || 0);
+  if (s.state === 'done') return 'Pronta offline · ' + mb(s.bytes || 0);
   if (!done) return 'Non scaricata';
   return nf(done) + ' di ' + nf(total) + ' capitoli';
 }
@@ -143,7 +143,8 @@ async function work() {
   const have = new Set(await chapters.cachedSections().catch(() => []));
   const tally = () => list.filter(x => have.has(x.key)).length;
   let i = Math.min(s0.next || 0, list.length), done = tally(), bytes = s0.bytes || 0, missing = s0.missing || 0, avg = s0.avg || 1000;
-  set({state: 'running', owner: ME, beat: Date.now(), msg: '', total: list.length, done});
+  set({state: 'running', owner: ME, beat: Date.now(), total: list.length, done});
+  wake();
   while (i < list.length) {
     const cur = get();
     if (cur.state !== 'running' || cur.owner !== ME) return set({owner: cur.owner === ME ? null : cur.owner});
@@ -171,20 +172,47 @@ async function work() {
     set({next: i, done, bytes, missing, avg, beat: Date.now()});   // non tocca stato, proprietario né messaggi: possono essere cambiati nel frattempo
     await sleep(gapMs());
   }
-  set({state: 'done', owner: null, next: list.length, done, bytes, missing, avg,
-    msg: missing ? nf(missing) + ' capitoli non sono disponibili nella fonte.' : ''});
+  releaseWake();
+  if (done >= list.length) set({state: 'done', owner: null, next: list.length, done, bytes, missing, avg, msg: ''});
+  else set({state: 'stopped', owner: null, next: list.length, done, bytes, missing, avg,
+    msg: 'Non è completa: ' + nf(list.length - done) + (list.length - done === 1 ? ' capitolo non è disponibile' : ' capitoli non sono disponibili') + ' nella fonte. «Pronta offline» compare solo con tutti i capitoli salvati.'});
 }
 
 async function run() {
   if (looping || !api.isConfigured()) return;
   looping = true;
   try { await work(); } catch (err) { set({state: 'stopped', owner: null, msg: 'Download interrotto: ' + (err.message || 'errore')}); }
-  finally { looping = false; }
+  finally { looping = false; if (get().bg && !document.hidden) setTimeout(resume, 300); }
 }
 function scheduleRetry() {
   clearTimeout(retryTimer);
   retryTimer = setTimeout(resume, RETRY_LATER_MS);
 }
+
+/* iOS sospende le web app appena escono dal primo piano (altra app, schermo bloccato): il download non può continuare.
+   Il progresso è già salvato capitolo per capitolo; qui lo si segna come sospeso e, al rientro, riprende da solo. */
+function suspend() {
+  const s = get();
+  if (s.owner !== ME || s.state !== 'running') return;
+  releaseWake();
+  set({state: 'waiting', owner: null, bg: true, msg: 'Sospeso: iOS ferma il download quando esci dall’app o blocchi lo schermo. Riprende da solo quando torni qui.'});
+}
+/* Schermo acceso durante il download (Wake Lock, iOS 16.4+): evita che il blocco automatico sospenda tutto */
+let lock = null;
+async function wake() {
+  try { if (!lock && get().state === 'running' && !document.hidden) { lock = await navigator.wakeLock?.request('screen'); lock?.addEventListener('release', () => { lock = null; }); } } catch { lock = null; }
+}
+function releaseWake() { try { lock?.release(); } catch {} lock = null; }
+/* All'apertura: controlla che i capitoli salvati ci siano ancora tutti (il sistema può liberare spazio) */
+export async function verify() {
+  const s = get(); if (!s.state || s.state === 'idle') return;
+  const keys = new Set(await chapters.cachedSections().catch(() => []));
+  const n = plan().filter(x => keys.has(x.key)).length;
+  if (s.state === 'done' && n < plan().length) set({state: 'idle', done: n, next: 0, msg: 'Una parte della copia è stata rimossa dal sistema. Riprendi il download: i capitoli rimasti non si riscaricano.'});
+  else if (n !== s.done) set({done: n});
+}
+/* Vero solo se tutti i capitoli sono salvati: la ricerca può allora restare sul dispositivo */
+export const isComplete = () => get().state === 'done';
 
 /* Riprende da solo: all'apertura della Home, al ritorno della rete e quando l'app torna in primo piano.
    Non riparte se l'utente ha messo in pausa o se la quota/la chiave hanno fermato il download. */
@@ -194,16 +222,17 @@ export function resume() {
   if (s.state !== 'running' && s.state !== 'waiting') return;
   if (navigator.onLine === false) return;
   if (leaseTaken(s)) return;
+  if (s.bg) set({bg: false, msg: 'Ripreso da dove era rimasto.'});
   run();
 }
 
 /* Avvia (o riprende) dal sottofondo: si chiama dal pulsante, quindi con un gesto dell'utente */
 export function start() {
   if (!api.isConfigured()) return set({msg: 'Il download funziona solo se sei collegato a Google.'});
-  set({state: 'running', msg: ''});
+  set({state: 'running', msg: '', bg: false});
   run();
 }
-export function pause() { set({state: 'paused', owner: null, msg: 'In pausa. Riprendi quando vuoi.'}); }
+export function pause() { releaseWake(); set({state: 'paused', owner: null, msg: 'In pausa. Riprendi quando vuoi.'}); }
 
 /* Elimina la copia offline: toglie solo i capitoli scaricati da questa funzione, non quelli letti online */
 export async function remove() {
@@ -248,7 +277,7 @@ export function openSheet(open) {
 function paintSheet(body) {
   let confirming = false, storageText = '', storageAt = 0, unsub = () => {};
   const lead = h('p', {class: 'of-lead', text: 'Scarica tutti i ' + nf(TOTAL) + ' capitoli della Riveduta 2020 per leggerli e cercarli senza rete. ' +
-    'Il testo arriva dal tuo servizio Google, un capitolo alla volta, in sottofondo: puoi continuare a usare l’app.'});
+    'Il testo arriva dal tuo servizio Google, un capitolo alla volta, in sottofondo. Su iPhone il download avanza solo con l’app aperta e lo schermo acceso: se esci o blocchi, si ferma e riprende da solo al ritorno.'});
   const status = h('p', {class: 'of-status', 'aria-live': 'polite'});
   const bar = h('div', {class: 'of-bar', role: 'progressbar', 'aria-label': 'Avanzamento del download', 'aria-valuemin': '0', 'aria-valuemax': '100'},
     h('span', {class: 'of-bar-in', style: {width: '0%'}}));
@@ -304,6 +333,8 @@ function paintSheet(body) {
 if (typeof window !== 'undefined') {
   window.addEventListener('online', resume);
   window.addEventListener('offline', () => { if (get().state === 'running') set({state: 'waiting', owner: null, msg: 'In attesa della rete.'}); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
-  window.addEventListener('pagehide', () => { if (get().owner === ME) set({owner: null}); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); else { wake(); resume(); } });
+  window.addEventListener('pagehide', suspend);
+  window.addEventListener('pageshow', () => { wake(); resume(); });
+  setTimeout(verify, 1500);
 }
