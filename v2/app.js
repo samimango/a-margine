@@ -13,6 +13,7 @@ import {on} from './core/bus.js';
 import {icon, setIcon, toast, openSheet, closeSheet, segmented} from './ui.js';
 
 import * as parole from './parole.js';
+import * as tr from './traduzioni.js';
 import * as xref from './xref.js';
 import * as editor from './editor.js';
 import {openPicker, openLibrary} from './picker.js';
@@ -30,7 +31,9 @@ const TOP_PAD = 60;                     // spazio sotto la barra alta quando un 
 const S = {b: 42, c: 1, v: 1};
 const TEXT = {};                        // «libro.cap.vers» → testo di tutti i capitoli montati
 const idOf = (b, c, n) => b + '.' + c + '.' + n;
-const verseTextOf = (b, c, n) => TEXT[idOf(b, c, n)] ?? chapters.textOf(idOf(b, c, n)) ?? '';
+const rvTextOf = (b, c, n) => TEXT[idOf(b, c, n)] ?? chapters.textOf(idOf(b, c, n)) ?? '';
+const textFor = (id, b, c, n) => (id === tr.MAIN ? rvTextOf(b, c, n) : tr.textOf(id, b, c, n));
+const verseTextOf = (b, c, n) => textFor(tr.primary(), b, c, n);
 let navSeq = 0, tail = null, lastY = 0, barsOff = false, expanded = false, returnTo = null, posTimer = 0, trackRaf = 0;
 let pendingV = 0;                       // versetto da raggiungere quando il lettore torna visibile
 let sec = 'bibbia', readerY = 0;          // sezione visibile e posizione della lettura quando si è in un'altra sezione
@@ -73,14 +76,21 @@ async function loadText(b, c) {
   if (!m) {
     m = {};
     for (const [id, t] of Object.entries({...chapters.sampleText(), ...chapters.passages})) if (id.startsWith(b + '.' + c + '.')) m[id] = t;
-    if (!Object.keys(m).length) return null;
+    if (!Object.keys(m).length) m = null;
   }
-  Object.assign(TEXT, m);
-  return m;
+  await tr.ensure(b);                       // traduzione principale e di confronto di questo libro
+  if (!m && tr.lenOf(tr.primary(), b, c) === null) return null;
+  if (m) Object.assign(TEXT, m);
+  return m || {};
 }
+const rvCountOf = (b, c) => { const pre = b + '.' + c + '.'; return Object.keys(TEXT).filter(k => k.startsWith(pre)).length; };
 const numsOf = (b, c) => {
   const pre = b + '.' + c + '.';
-  return Object.keys(TEXT).filter(k => k.startsWith(pre)).map(k => Number(k.slice(pre.length))).sort((x, y) => x - y);
+  const rv = Object.keys(TEXT).filter(k => k.startsWith(pre)).map(k => Number(k.slice(pre.length))).sort((x, y) => x - y);
+  const rvMax = rv.length ? rv[rv.length - 1] : 0;
+  const other = Math.max(tr.lenOf(tr.primary(), b, c) || 0, (tr.compare() && tr.lenOf(tr.compare(), b, c)) || 0);
+  if (other <= rvMax) return rv;              // stessa numerazione (o più versetti nella Riveduta 2020): come prima
+  return Array.from({length: other}, (_, i) => i + 1);
 };
 
 /* Mappa dei versetti con meditazione del capitolo: n → [id] (un versetto può stare in più meditazioni) */
@@ -112,17 +122,38 @@ function verseEl(b, c, n, meds) {
     w.textContent = seg.t;
     span.append(w);
   }
+  const alt = tr.compare();
+  if (alt && !wide()) {
+    const line = document.createElement('span');
+    line.className = 'cmp-line';
+    line.lang = 'it';
+    const tag = document.createElement('span'); tag.className = 'cmp-tag'; tag.textContent = tr.byId(alt).sigla;
+    line.append(tag, textFor(alt, b, c, n));
+    span.append(line);
+  }
   paintVerse(span, b, c, n, meds);
+  return span;
+}
+/* Versetto della seconda traduzione nella colonna affiancata (schermo largo) */
+function cmpVerseEl(b, c, n, alt) {
+  const span = document.createElement('span');
+  span.className = 'v cmp';
+  span.dataset.n = String(n);
+  const num = document.createElement('sup');
+  num.className = 'vn';
+  num.textContent = String(n);
+  span.append(num, textFor(alt, b, c, n));
   return span;
 }
 /* Classi del versetto: colore, selezione, segno di meditazione (il segno sta in CSS dove serve) */
 function paintVerse(span, b, c, n, meds) {
   const rec = notes.record(idOf(b, c, n));
   const cls = ['v'];
+  if (span.classList.contains('cmp')) cls.push('cmp');
   if (rec.color != null) cls.push('k' + rec.color);
   if (selKey === b + '.' + c && sel.has(n)) cls.push('sel');
   span.className = cls.join(' ');
-  const has = meds.has(n);
+  const has = meds.has(n) && !span.classList.contains('cmp');
   let mark = span.querySelector(':scope > .mn');
   if (has && !mark) { mark = document.createElement('i'); mark.className = 'mn'; mark.setAttribute('aria-label', 'Meditazione'); span.prepend(mark); }
   if (!has && mark) mark.remove();
@@ -139,25 +170,50 @@ function buildSection(b, c, nums) {
   bk.className = 'bk';
   bk.textContent = names[b];
   head.append(bk);
-  sec.append(head);
+  const alt = tr.compare();
+  const side = alt && wide();
+  if (alt && differsNote(b, c)) {
+    const note = document.createElement('p');
+    note.className = 'cmp-note';
+    note.textContent = 'In questo capitolo la numerazione dei versetti non coincide con la Riveduta 2020: i versetti si confrontano per numero, non per contenuto.';
+    head.append(note);
+  }
+  if (side) {
+    const cols = document.createElement('div');
+    cols.className = 'cmp-head';
+    cols.setAttribute('aria-hidden', 'true');
+    const l1 = document.createElement('span'); l1.textContent = tr.nameOf(tr.primary());
+    const l2 = document.createElement('span'); l2.textContent = tr.nameOf(alt);
+    cols.append(l1, l2);
+    sec.append(head, cols);
+  } else sec.append(head);
   const p = document.createElement('p');
-  p.className = 'txt';
+  p.className = side ? 'txt cmp-grid' : 'txt';
   const cap = document.createElement('span');
   cap.className = 'cap';
   cap.style.color = bookStyle(b).c1;
   cap.textContent = String(c);
   p.append(cap);
   const meds = medIndex(b, c);
-  for (const n of nums) { p.append(verseEl(b, c, n, meds), ' '); }
+  for (const n of nums) {
+    p.append(verseEl(b, c, n, meds));
+    if (side) p.append(cmpVerseEl(b, c, n, alt));
+    else p.append(' ');
+  }
   sec.append(p);
   return sec;
+}
+/* Vero se la traduzione scelta (principale o di confronto) ha una numerazione diversa dalla Riveduta 2020 */
+function differsNote(b, c) {
+  const rv = rvCountOf(b, c);
+  return tr.differs(tr.primary(), b, c, rv) || tr.differs(tr.compare(), b, c, rv);
 }
 /* Apici delle letterine (a, b, c…) sui versetti con riferimenti incrociati */
 async function decorateXref(sec) {
   const b = +sec.dataset.b, c = +sec.dataset.c;
   const nums = await xref.verseNumbersWithRefs(b, c);
   let i = 0;
-  for (const span of sec.querySelectorAll('.v')) {
+  for (const span of sec.querySelectorAll('.v:not(.cmp)')) {
     span.querySelector(':scope > .xr')?.remove();
     const n = Number(span.dataset.n);
     if (!nums.includes(n)) continue;
@@ -419,7 +475,7 @@ function copyText() {
   const b = selBook(); if (!b) return '';
   const ns = selArr();
   const t = ns.map(n => verseTextOf(b[0], b[1], n)).filter(Boolean).join(' ');
-  return '«' + t + '»\n' + fmtRef({book: b[0], ch: b[1], v1: ns[0], v2: ns[ns.length - 1]}) + ' (Riveduta 2020)';
+  return '«' + t + '»\n' + fmtRef({book: b[0], ch: b[1], v1: ns[0], v2: ns[ns.length - 1]}) + ' (' + tr.nameOf(tr.primary()) + ')';
 }
 async function copyToClip(s) {
   try { await navigator.clipboard.writeText(s); return true; }
@@ -526,6 +582,7 @@ function openAa() {
     group('Tema', segmented(THEMES, theme.currentTheme(), v => theme.setTheme(v), 'Tema'));
     group('Testo', segmented([['left', 'Sinistra'], ['justify', 'Giustificato']], justified() ? 'justify' : 'left', v => { store.set(K_JUST, v === 'justify' ? '1' : '0'); applyLook(); }, 'Allineamento'));
     group('Modalità', segmented(MODES, mode(), v => { store.set(K_MODE, v); applyLook(); }, 'Modalità'));
+    tr.appendAaRows(body, transChanged);
     group('Capitoli', segmented([['0', 'Separati'], ['1', 'Continui']], cont() ? '1' : '0', v => {
       store.set(K_CONT, v);
       go(S.b, S.c, S.v);
@@ -566,6 +623,12 @@ function openAa() {
     body.append(credit);
   }});
 }
+/* Dopo un cambio di traduzione (o di confronto): carica i libri montati e ridisegna il testo */
+async function transChanged() {
+  const books = new Set([...$('text').querySelectorAll('.chap:not(.chap-missing)')].map(s => +s.dataset.b));
+  await Promise.all([...books].map(b => tr.ensure(b)));
+  redraw();
+}
 /* Ricostruisce il testo montato senza perdere il versetto in cima */
 function redraw() {
   const top = topVerse();
@@ -601,7 +664,14 @@ function openHistory() {
 }
 /* ---------- Collegamenti dei pulsanti ---------- */
 function bind() {
-  $('ref').addEventListener('click', () => openPicker({cur: {b: S.b, c: S.c}, go, library: () => openLibrary({go})}));
+  // tocco: scelta di libro e capitolo; tenendo premuto: traduzione
+  let lpTimer = 0, lpFired = false;
+  const lpCancel = () => clearTimeout(lpTimer);
+  $('ref').addEventListener('pointerdown', () => { lpFired = false; lpCancel(); lpTimer = setTimeout(() => { lpFired = true; tr.openTrans(transChanged); }, 480); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $('ref').addEventListener(ev, lpCancel));
+  $('ref').addEventListener('contextmenu', e => e.preventDefault());
+  $('ref').addEventListener('click', e => { if (lpFired) { lpFired = false; e.stopImmediatePropagation(); e.preventDefault(); return; } openPicker({cur: {b: S.b, c: S.c}, go, library: () => openLibrary({go})}); });
+  matchMedia('(min-width: 900px)').addEventListener('change', () => { if (tr.compare()) redraw(); });
   editor.init({
     onClose: () => { repaint(); renderActions(); },
     openRef: (b, c, v) => (sec === 'bibbia' ? goRef(b, c, v) : openFromSection(b, c, v)),
