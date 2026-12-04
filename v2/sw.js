@@ -3,7 +3,7 @@
    Cache propria («bibbia-studio-…»), separata da quella dell'app «A margine» che sta nella radice del sito. */
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'ui.js', 'parole.js', 'xref.js',
   'core/store.js', 'core/notes.js', 'core/chapters.js', 'core/api.js', 'core/sync.js', 'core/theme.js', 'core/accent.js', 'core/bible.js', 'core/covers.js', 'core/bus.js', 'core/dom.js',
-  'editor.js', 'picker.js', 'sections.css', 'sections/cerca.js', 'sections/quaderno.js',
+  'editor.js', 'picker.js', 'titoli.js', 'sections.css', 'sections/cerca.js', 'sections/quaderno.js',
   'sections/home.js', 'sections/studio.js', 'studio/dati.js', 'studio/schede.js', 'studio/atlante.js', 'sections-studio.css',
   'traduzioni.js', 'traduzioni.css', 'features/mondo-atlante.js', 'features/mondo-mappa.js', 'features/mondo-geo.js', 'features/mondo-terra.js', 'features/mondo-terra-levante.js',
   'css/f-atlante.css', 'css/f-mondo.css', 'data/books.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'studio/interlineare.js', 'studio/interlineare.css'];

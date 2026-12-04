@@ -15,6 +15,7 @@ import {icon, setIcon, toast, openSheet, closeSheet, segmented} from './ui.js';
 import * as parole from './parole.js';
 import * as tr from './traduzioni.js';
 import * as xref from './xref.js';
+import * as titoli from './titoli.js';
 import * as editor from './editor.js';
 import {openPicker, openLibrary} from './picker.js';
 
@@ -187,16 +188,28 @@ function buildSection(b, c, nums) {
     cols.append(l1, l2);
     sec.append(head, cols);
   } else sec.append(head);
-  const p = document.createElement('p');
-  p.className = side ? 'txt cmp-grid' : 'txt';
+  const newP = () => {
+    const el = document.createElement('p');
+    el.className = side ? 'txt cmp-grid' : 'txt';
+    return el;
+  };
+  let p = newP(), hasVerse = false;
   const cap = document.createElement('span');
   cap.className = 'cap';
   cap.style.color = bookStyle(b).c1;
   cap.textContent = String(c);
   p.append(cap);
   const meds = medIndex(b, c);
+  const tit = titoli.mapFor(tr.primary(), b, c);
   for (const n of nums) {
+    /* titoli di sezione: il testo continuo si chiude prima del titolo, che sta sopra il versetto */
+    const heads = tit[idOf(b, c, n)];
+    if (heads && heads.length) {
+      if (hasVerse) { sec.append(p); p = newP(); hasVerse = false; }
+      for (const h of heads) { const el = document.createElement('p'); el.className = 'sopra'; el.textContent = h; sec.append(el); }
+    }
     p.append(verseEl(b, c, n, meds));
+    hasVerse = true;
     if (side) p.append(cmpVerseEl(b, c, n, alt));
     else p.append(' ');
   }
@@ -252,7 +265,13 @@ async function mount(b, c, token, append) {
   const sec = m ? buildSection(b, c, numsOf(b, c)) : unavailableSection(b, c);
   if (append) $('text').append(sec); else $('text').replaceChildren(sec);
   tail = {b, c, ok: Boolean(m)};
-  if (m) { decorateXref(sec); chapters.prefetchAround(b, c); }
+  if (m) {
+    decorateXref(sec); chapters.prefetchAround(b, c);
+    // titoli di sezione: arrivano dopo il testo; se ce ne sono si ridisegna (senza attendere il testo)
+    titoli.prepare(tr.primary(), b, c).then(() => {
+      if (sec.isConnected && !sec.querySelector('.sopra') && Object.keys(titoli.mapFor(tr.primary(), b, c)).length) redraw();
+    });
+  }
   return Boolean(m);
 }
 
@@ -608,6 +627,22 @@ function openAa() {
       store.set(K_CONT, v);
       go(S.b, S.c, S.v);
     }, 'Capitoli'));
+    const tg = document.createElement('div'); tg.className = 'grp';
+    const tgl = document.createElement('p'); tgl.className = 'grp-l'; tgl.textContent = 'Titoli di sezione';
+    const tgRow = document.createElement('button');
+    tgRow.className = 'row sw'; tgRow.setAttribute('role', 'switch'); tgRow.setAttribute('aria-checked', String(titoli.enabled()));
+    const tgName = document.createElement('span'); tgName.className = 'grow'; tgName.textContent = 'Mostra i titoli nel testo';
+    const tgKnob = document.createElement('span'); tgKnob.className = 'knob';
+    tgRow.append(tgName, tgKnob);
+    tgRow.addEventListener('click', async () => {
+      const next = !titoli.enabled();
+      titoli.setEnabled(next);
+      tgRow.setAttribute('aria-checked', String(next));
+      if (next) await Promise.all([...$('text').querySelectorAll('.chap:not(.chap-missing)')].map(s => titoli.prepare(tr.primary(), +s.dataset.b, +s.dataset.c)));
+      redraw();
+    });
+    tg.append(tgl, tgRow);
+    body.append(tg);
     const wrap = document.createElement('div'); wrap.className = 'grp';
     const wl = document.createElement('p'); wl.className = 'grp-l'; wl.textContent = 'Parole spiegate';
     wrap.append(wl);
@@ -648,8 +683,10 @@ function openAa() {
 }
 /* Dopo un cambio di traduzione (o di confronto): carica i libri montati e ridisegna il testo */
 async function transChanged() {
-  const books = new Set([...$('text').querySelectorAll('.chap:not(.chap-missing)')].map(s => +s.dataset.b));
+  const shown = [...$('text').querySelectorAll('.chap:not(.chap-missing)')];
+  const books = new Set(shown.map(s => +s.dataset.b));
   await Promise.all([...books].map(b => tr.ensure(b)));
+  await Promise.all(shown.map(s => titoli.prepare(tr.primary(), +s.dataset.b, +s.dataset.c)));
   redraw();
 }
 /* Ricostruisce il testo montato senza perdere il versetto in cima */
