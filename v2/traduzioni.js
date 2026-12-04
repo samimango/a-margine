@@ -13,7 +13,7 @@ export const LIST = [
   {id: 'rv2020', sigla: 'RV20', name: 'Riveduta 2020', dir: null, main: true,
     fonte: 'LaParola.net, letto dal servizio Google dell’utente (non incluso nei file dell’app).',
     licenza: 'Riveduta 2020 © ADI-Media. Non ridistribuita: resta nel servizio dell’utente.'},
-  {id: 'dio', sigla: 'DIO', name: 'Diodati 1885', dir: 'dio', main: false,
+  {id: 'dio', sigla: 'DIO', name: 'Diodati 1885', dir: 'dio', main: false, titoli: true,
     fonte: 'eBible.org, modulo ita1885 (USFM), contributo United Bible Societies. Testo di Giovanni Diodati (1641), rivisto nel 1821.',
     licenza: 'Pubblico dominio (etichetta «Public Domain» di eBible.org).'},
   {id: 'riv27', sigla: 'RIV27', name: 'Riveduta 1927', dir: 'riv27', main: false,
