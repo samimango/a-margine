@@ -13,11 +13,14 @@
   --tabs-h: 49px;
   --sb: 0px;                            /* colonna delle sezioni (solo PC) */
   --col: 100%;                          /* larghezza della colonna di lettura */
+  --r-card: 12px;                       /* raggio delle liste raggruppate (come nelle altre sezioni) */
+  --pill: rgba(255, 255, 255, .72);     /* fondo traslucido dei pulsanti flottanti */
+  --turn-h: 32px; --turn-gap: 10px;     /* altezza dei pulsanti Precedente/Successivo e distanza dalla barra sezioni */
 }
 /* Temi: Chiaro (#FFFFFF / #1a1a1a), Seppia (#F5EEDC / #3b2f22), Scuro (#121212 / #e8e6e3) */
 html[data-theme="light"] { --outer: #f7f7f5; --bg: #ffffff; --ink: #1a1a1a; --dim: #7b7b80; --line: rgba(0, 0, 0, .12); --chrome: rgba(255, 255, 255, .94); --panel: #ffffff; --chip: rgba(118, 118, 128, .12); }
-html[data-theme="paper"] { --outer: #ebe3cd; --bg: #f5eedc; --ink: #3b2f22; --dim: #8b7a62; --line: rgba(60, 45, 20, .16); --chrome: rgba(245, 238, 220, .94); --panel: #f5eedc; --chip: rgba(90, 70, 40, .1); }
-html[data-theme="dark"] { --outer: #0b0b0b; --bg: #121212; --ink: #e8e6e3; --dim: #8e8b87; --line: rgba(255, 255, 255, .14); --chrome: rgba(18, 18, 18, .94); --panel: #1c1c1e; --chip: rgba(255, 255, 255, .08); }
+html[data-theme="paper"] { --outer: #ebe3cd; --bg: #f5eedc; --ink: #3b2f22; --dim: #8b7a62; --line: rgba(60, 45, 20, .16); --chrome: rgba(245, 238, 220, .94); --panel: #f5eedc; --chip: rgba(90, 70, 40, .1); --pill: rgba(245, 238, 220, .74); }
+html[data-theme="dark"] { --outer: #0b0b0b; --bg: #121212; --ink: #e8e6e3; --dim: #8e8b87; --line: rgba(255, 255, 255, .14); --chrome: rgba(18, 18, 18, .94); --panel: #1c1c1e; --chip: rgba(255, 255, 255, .08); --pill: rgba(44, 44, 48, .72); }
 /* Evidenziazioni: stessi colori dell'app precedente (d1..d5 pallino, c1..c5 fondo) */
 html[data-theme="light"] .k0, html[data-theme="paper"] .k0, .dot.k0 { --d: #d4a62a; }
 html[data-theme="light"] .k1, html[data-theme="paper"] .k1, .dot.k1 { --d: #5b78a8; }
@@ -56,10 +59,12 @@ button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px
 body.bars-off .bar-top { transform: translateY(-100%); }
 body:not([data-sec="bibbia"]) .bar-top, body:not([data-sec="bibbia"]) #reader, body:not([data-sec="bibbia"]) .turn, body:not([data-sec="bibbia"]) .back { display: none; }
 /* Capitoli: due pulsanti flottanti sopra la barra delle sezioni */
-.turn { position: fixed; left: 0; right: 0; bottom: calc(var(--tabs-h) + var(--safe-b) + 12px); z-index: 18; pointer-events: none; transition: transform 180ms ease; }
+.turn { position: fixed; left: 0; right: 0; bottom: calc(var(--tabs-h) + var(--safe-b) + var(--turn-gap)); z-index: 18; pointer-events: none; transition: opacity 180ms ease, transform 180ms ease, visibility 0s linear 0s; }
 .turn-in { display: flex; justify-content: space-between; padding: 0 12px; }
-.turn button { pointer-events: auto; min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; background: var(--chrome); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 0 0 .5px var(--line), 0 4px 14px rgba(0, 0, 0, .08); font-size: 14px; color: var(--accent-text); }
-body.bars-off .turn { transform: translateY(calc(100% + 60px)); }
+.turn button { pointer-events: auto; height: var(--turn-h); padding: 0 11px 0 9px; display: inline-flex; align-items: center; gap: 3px; border-radius: 999px; background: var(--pill); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 0 0 .5px var(--line); font-size: 13px; line-height: 1; color: var(--accent-text); }
+.turn .chev { width: 6px; height: 6px; }
+/* Nascosti insieme alle barre: opacità e visibilità (lo spostamento da solo lasciava il bordo sopra il testo sull'iPhone) */
+body.bars-off .turn { opacity: 0; visibility: hidden; transform: translateY(16px); transition: opacity 180ms ease, transform 180ms ease, visibility 0s linear 180ms; }
 body.sel-on .turn { display: none; }
 
 /* Barra delle sezioni (telefono: in basso; PC: colonna a sinistra) */
@@ -73,6 +78,8 @@ body.sel-on .turn { display: none; }
 body.bars-off .tabs { transform: translateY(100%); }
 /* App sulla Home (standalone): la barra delle sezioni rispetta anche i bordi laterali e il bordo inferiore */
 @media (display-mode: standalone) {
+  /* App sulla Home: la barra alta sta sotto la barra di stato traslucida */
+  .bar-top { height: calc(var(--bar-h) + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); }
   .tabs { padding-left: max(4px, env(safe-area-inset-left, 0px)); padding-right: max(4px, env(safe-area-inset-right, 0px)); padding-bottom: max(var(--safe-b), env(safe-area-inset-bottom, 0px)); }
 }
 body.sel-on .tabs { display: none; }
@@ -86,7 +93,7 @@ body:not([data-sec="bibbia"]) .tabs button[data-sec="bibbia"] { color: var(--dim
 .chev.up { transform: rotate(-135deg); }
 
 /* ---------- Testo ---------- */
-#reader { margin-left: var(--sb); padding: calc(var(--bar-h) + var(--safe-t) + 12px) 0 calc(96px + var(--tabs-h) + var(--safe-b)); }
+#reader { margin-left: var(--sb); padding: calc(var(--bar-h) + var(--safe-t) + 12px) 0 calc(var(--tabs-h) + var(--safe-b) + var(--turn-gap) + var(--turn-h) + 24px); }
 #text { max-width: var(--col); margin: 0 auto; padding: 0 var(--mg); }
 .conn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: var(--col); margin: 0 auto 6px; min-height: 36px; font-size: 13.5px; color: var(--dim); }
 .conn-go { color: var(--accent-text); font-weight: 600; }
@@ -112,15 +119,13 @@ body.just .txt { text-align: justify; }
 .pill { display: block; margin: 16px auto; min-height: var(--hit); padding: 0 22px; border-radius: 999px; background: var(--chip); color: var(--accent-text); font-size: 15px; }
 .more { height: 1px; }
 
-/* Modalità */
-body.mode-lettura .xr, body.mode-lettura .mn, body.mode-lettura .pw { display: none; }
-body.mode-lettura .pw { display: inline; }
-body.mode-rif .mn, body.mode-rif .pw { display: none; }
-body.mode-rif .pw { display: inline; }
+/* Modalità: Lettura nasconde solo i riferimenti incrociati e i segni delle meditazioni; le parole spiegate (.pw)
+   si sottolineano in ogni modalità, secondo gli interruttori del foglio Aa. */
+.pw { text-decoration: underline dotted 1px var(--dim); text-underline-offset: .22em; text-decoration-skip-ink: none; }
+body.mode-lettura .xr { display: none; }
+body.mode-rif .mn { display: none; }
 body.mode-studio .xr { display: inline-block; }
 body.mode-studio .mn { display: block; }
-body.mode-studio .pw { text-decoration: underline dotted 1px var(--dim); text-underline-offset: .22em; text-decoration-skip-ink: none; }
-body.mode-rif .xr { display: inline-block; }
 body.mode-lettura .vn { color: var(--dim); }
 
 /* ---------- Barra azioni ---------- */

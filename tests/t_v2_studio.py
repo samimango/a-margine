@@ -115,7 +115,7 @@ def test_studio_misure_convertitore(env, dev):
     row(pg, 'Misure e monete')
     eq(h1(pg), 'Misure e monete', 'titolo della pagina delle misure')
     check(pg.is_visible('#pane .st-conv'), 'convertitore in cima alla pagina')
-    pg.select_option('#pane .st-conv select', label='cubito · lunghezza')
+    pg.select_option('#pane .st-conv select', label='cubito')
     pg.fill('#pane .st-conv input[type="number"]', '1')
     pg.wait_for_timeout(150)
     out = pg.inner_text('#pane .st-conv-out')
@@ -156,3 +156,25 @@ def test_studio_approfondisci_dal_lettore(env, dev):
     eq(env_pg.evaluate('document.body.dataset.sec'), 'studio', 'il pulsante apre Studio')
     eq(env_pg.inner_text('#pane .st-entry-title'), 'talento', 'sulla scheda della parola')
     shot(env_pg, 'v2-studio-da-lettore-' + dev)
+
+
+@test()
+def test_studio_convertitore_pesi_monete_giornate(env, dev):
+    pg = studio(env, dev)
+    row(pg, 'Misure e monete')
+    pg.select_option('#pane .st-conv select', label='talento'); pg.wait_for_timeout(150)
+    out = pg.inner_text('#pane .st-conv-out')
+    for want in ['≈ 34 kg', '≈ 34.000 g', '≈ 6.000 giornate di paga']:
+        check(want in out, f'talento: {want!r} in ' + out.replace('\n', ' | ')[:200])
+    pg.select_option('#pane .st-conv select', label='siclo'); pg.wait_for_timeout(150)
+    out = pg.inner_text('#pane .st-conv-out')
+    check('≈ 11,4 g' in out and '≈ 4 giornate di paga' in out and 'Monete' in out, 'siclo: peso in g, giornate di paga, sezione Monete: ' + out.replace('\n', ' | ')[:200])
+    check(pg.evaluate('[...document.querySelectorAll("#pane .st-conv select option")].some(o=>o.textContent==="denaro (moneta)")'), 'denaro tra le monete')
+    if dev == 'phone':
+        pg.set_viewport_size({'width': 320, 'height': 700}); pg.wait_for_timeout(200)
+        for w in [390, 320]:
+            pg.set_viewport_size({'width': w, 'height': 844}); pg.wait_for_timeout(150)
+            eq(pg.evaluate('(()=>{const c=document.querySelector("#pane .st-conv");return c.scrollWidth<=c.clientWidth+1})()'), True, f'nessun taglio a {w} px')
+            eq(pg.evaluate('(()=>{const a=document.querySelector("#pane .st-conv-form input").getBoundingClientRect(),b=document.querySelector("#pane .st-conv-form select").getBoundingClientRect();return a.right<=b.left+0.5})()'), True, f'campo e selettore affiancati senza sovrapporsi a {w} px')
+        pg.set_viewport_size({'width': 390, 'height': 844})
+        pg.screenshot(path=str(harness.ROOT / 'demo' / 'convertitore-siclo-telefono.png'))

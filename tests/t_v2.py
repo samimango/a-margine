@@ -340,3 +340,53 @@ def test_v2_icona_home_e_manifest(env, dev):
     check(all(info['ok']), 'icone raggiungibili: ' + str(info['ok']))
     check(info['link'] and info['apple'], 'link manifest e apple-touch-icon nella pagina')
     eq(info['appTitle'], 'Studio β', 'titolo sulla Home iPhone')
+
+
+# ---- Parole spiegate, pulsanti del capitolo, barra alta in standalone ----
+EZ4 = {'margine.pos': '[25,4,1]', 'margine.v2.trans': 'riv27'}      # Ezechiele 4 nella Riveduta 1927 (testo vero nei dati dell'app)
+
+@test()
+def test_v2_parole_sottolineate_in_ogni_modalita(env, dev):
+    pg = v2(env, dev, storage={**EZ4, 'margine.v2.mode': 'lettura'})
+    words = pg.evaluate('[...document.querySelectorAll("#text .pw")].map(e=>e.textContent)')
+    check('sicli' in words and 'hin' in words, 'sicli e hin riconosciuti in Lettura: ' + str(words))
+    eq(pg.evaluate('getComputedStyle(document.querySelector("#text .pw")).textDecorationLine'), 'underline', 'sottolineatura in Lettura')
+    pg.click('#text .pw:has-text("hin")'); pg.wait_for_timeout(300)
+    check(pg.evaluate('!document.getElementById("sheet").hidden && document.querySelector("#sheet h2").textContent') == 'hin', 'tocco sulla parola apre la scheda in Lettura')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+    # interruttori spenti: nessuna parola in nessuna modalità
+    pg2 = v2(env, dev, storage={**EZ4, 'margine.v2.mode': 'studio', 'margine.parole.misure': '0', 'margine.parole.monete': '0'})
+    eq(pg2.evaluate('document.querySelectorAll("#text .pw").length'), 0, 'con Misure e Monete spenti non ci sono parole')
+
+@test()
+def test_v2_parole_riferimenti_per_modalita(env, dev):
+    pg = v2(env, dev, storage={**EZ4, 'margine.v2.mode': 'lettura'})
+    check(pg.evaluate('!document.querySelector("#text .xr") || getComputedStyle(document.querySelector("#text .xr")).display === "none"'), 'Lettura nasconde i riferimenti incrociati')
+    pg.evaluate('document.body.dataset.mode = "rif"; document.body.className = "mode-rif"')
+    check(pg.evaluate('!document.querySelector("#text .mn") || getComputedStyle(document.querySelector("#text .mn")).display === "none"'), 'Riferimenti nasconde i segni delle meditazioni')
+    eq(pg.evaluate('getComputedStyle(document.querySelector("#text .pw")).textDecorationLine'), 'underline', 'in Riferimenti le parole restano sottolineate')
+
+@test()
+def test_v2_parole_forme_accento_plurale(env, dev):
+    pg = v2(env, dev, storage=EZ4)
+    res = pg.evaluate('''async () => {
+      const p = await import('/v2/parole.js'); await p.ensure();
+      const txt = 'del peso di venti sicli per giorno; la sesta parte d’un hin. Un Siclo e l’hin, la beka e il bekà.';
+      return p.segments(txt).filter(x => typeof x !== 'string').map(x => x.t + ':' + x.type);
+    }''')
+    check('sicli:monete' in res and 'hin:misure' in res and 'Siclo:monete' in res, 'sicli, siclo maiuscolo e d’un hin: ' + str(res))
+    check('beka:monete' in res and 'bekà:monete' in res, 'beka senza accento e bekà con accento: ' + str(res))
+
+@test()
+def test_v2_barre_nascoste_nascondono_anche_i_capitoli(env, dev):
+    pg = v2(env, dev, storage=EZ4)
+    pg.evaluate('window.scrollTo(0, 900)'); pg.wait_for_timeout(400)
+    eq(pg.evaluate('document.body.classList.contains("bars-off")'), True, 'barre nascoste dopo lo scorrimento')
+    eq(pg.evaluate('getComputedStyle(document.getElementById("btn-prev")).visibility'), 'hidden', 'Precedente nascosto con le barre')
+    eq(pg.evaluate('getComputedStyle(document.getElementById("btn-next")).visibility'), 'hidden', 'Successivo nascosto con le barre')
+    pg.evaluate('window.scrollTo(0, 500)'); pg.wait_for_timeout(400)
+    eq(pg.evaluate('getComputedStyle(document.getElementById("btn-next")).visibility'), 'visible', 'tornano con le barre')
+    if dev == 'phone':
+        check(pg.evaluate('parseFloat(getComputedStyle(document.getElementById("reader")).paddingBottom) >= 115'), 'spazio in fondo al testo sopra barra sezioni e pulsanti')
+        pg.evaluate('window.scrollTo(0, 0)'); pg.wait_for_timeout(300)
+        eq(pg.evaluate('getComputedStyle(document.getElementById("btn-prev")).height'), '32px', 'pulsanti più piccoli')

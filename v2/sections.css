@@ -18,6 +18,8 @@
 .sec-lens::after { content: ""; position: absolute; width: 7px; height: 1.8px; background: var(--dim); right: -5px; bottom: -2px; transform: rotate(45deg); border-radius: 2px; }
 .sec-input { flex: 1; min-width: 0; min-height: 46px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 17px; outline: none; }
 .sec-input::placeholder { color: var(--dim); }
+.sec-input:focus, .sec-input:focus-visible { outline: none; }
+.sec-search:focus-within { box-shadow: 0 0 0 2px var(--accent-text); }   /* il fuoco sta sul contenitore arrotondato, non sul campo */
 .sec-filter { position: relative; width: var(--hit); height: var(--hit); display: grid; place-items: center; color: var(--accent-text); border-radius: 50%; flex: none; }
 .sec-filter.on::after { content: ""; position: absolute; top: 9px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-text); }
 .sec-help { margin-top: 10px; }
@@ -42,12 +44,16 @@ html[data-theme="dark"] .hit-mark { background: rgba(226, 182, 64, .34); }
 .sec-apply { display: block; margin: 18px auto 0; }
 
 /* ---- Quaderno ---- */
-.q-list { background: var(--panel); border-radius: var(--r-card); box-shadow: 0 0 0 .5px var(--line); overflow: hidden; }
+.sec-body > .seg { margin-bottom: 12px; }
+.q-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.q-head .sec-title { flex: 1; min-width: 0; }
+.q-add { flex: none; width: var(--hit); height: var(--hit); margin-top: 2px; border-radius: 50%; background: var(--chip); color: var(--accent-text); font-size: 26px; line-height: 1; font-weight: 400; }
+.q-add[hidden] { display: none; }
+.q-list { background: var(--panel); border-radius: var(--r-card); box-shadow: 0 0 0 .5px var(--line); overflow: hidden; margin: 0 0 8px; }
 .q-list .row { border-radius: 0; border-bottom: .5px solid var(--line); margin: 0; padding: 10px 14px; min-height: 58px; align-items: center; }
 .q-list > :last-child { border-bottom: 0; }
 .q-list .dot { flex: none; width: 12px; height: 12px; min-width: 12px; margin: 0; }
 .q-list .dot::after { display: none; }
-.q-list .dot-none { visibility: hidden; }
 .q-row .grow { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .q-title { margin: 0; font-size: 16px; line-height: 1.35; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .q-meta { font-size: 13px; color: var(--dim); }
@@ -69,6 +75,7 @@ html[data-theme="dark"] .hit-mark { background: rgba(226, 182, 64, .34); }
 .pk .pk-top { position: sticky; top: 0; z-index: 2; background: var(--panel); padding: 2px 0 8px; }
 .pk-input { width: 100%; min-height: 46px; padding: 0 14px; border-radius: 12px; border: 0; background: var(--chip); color: var(--ink); font: inherit; font-size: 17px; outline: none; }
 .pk-input::placeholder { color: var(--dim); }
+.pk-input:focus, .pk-input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 0; }
 .pk-direct .pk-go { display: block; width: 100%; min-height: var(--hit); margin-top: 8px; padding: 0 14px; border-radius: 12px; background: var(--accent-text); color: var(--accent-ink); font-weight: 600; font-size: 16px; text-align: left; }
 .pk-sep { margin: 14px 10px 4px; font-size: 13px; font-weight: 600; color: var(--dim); letter-spacing: .02em; }
 .pk-empty { margin: 12px 10px; color: var(--dim); font-size: 15px; }

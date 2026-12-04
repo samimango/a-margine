@@ -7,9 +7,9 @@ const DEFAULT = {misure: true, monete: true, luoghi: false, personaggi: false};
 export const TYPES = ['misure', 'monete', 'luoghi', 'personaggi'];
 export const LABEL = {misure: 'Misure', monete: 'Monete', luoghi: 'Luoghi', personaggi: 'Personaggi'};
 const FILE = {measures: 'data/measures.json', places: 'data/places.json', people: 'data/people.json'};
-const STOP = new Set(['giuda', 'maria', 'giovanni', 'giacomo', 'erode', 'giuseppe', 'filippo', 'mare', 'fiume', 'mezzogiorno', 'medi', 'siri', 'ai', 'on',
+const STOP_RAW = ['giuda', 'maria', 'giovanni', 'giacomo', 'erode', 'giuseppe', 'filippo', 'mare', 'fiume', 'mezzogiorno', 'medi', 'siri', 'ai', 'on',
   'gesù', 'gesù di nazaret', 'cristo', 'messia', 'dito', 'dita', 'braccio', 'braccia', 'tesa', 'tese', 'orgia', 'misura', 'misure', 'sea', 'bat', 'log', 'cab',
-  'coro', 'cori', 'espiazione', 'trombe', 'capanne', 'azzimi']);
+  'coro', 'cori', 'espiazione', 'trombe', 'capanne', 'azzimi'];
 
 const raw = {measures: null, places: null, people: null};
 const loading = {};
@@ -32,11 +32,30 @@ export async function ensure() {
   cache = null;
 }
 
-const norm = s => s.toLowerCase().replace(/\s+/g, ' ').replace(/’/g, "'");
+/* Confronto senza accenti, maiuscole e con l'apostrofo unico: «bekà» = «beka», «Gesù» = «gesu» */
+const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '');
+const norm = s => fold(s).toLowerCase().replace(/\s+/g, ' ').replace(/[’‘]/g, "'");
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const STOP = new Set(STOP_RAW.map(norm));
+/* Plurale regolare di un nome di misura o moneta: -o → -i, -a → -e (solo parole intere di almeno 4 lettere).
+   Le forme esplicite nei dati restano; questa regola serve quando un plurale manca. */
+const plurale = f => (f.length < 4 || /\s/.test(f) ? null : /o$/.test(f) ? f.slice(0, -1) + 'i' : /a$/.test(f) ? f.slice(0, -1) + 'e' : null);
 
 function forms(type, e) {
-  if (type === 'misure' || type === 'monete') return e.parole || [];
+  if (type === 'misure' || type === 'monete') {
+    const out = new Set();
+    const regular = ['peso', 'capacità', 'moneta'].includes(e.categoria);
+    for (const f of e.parole || []) {
+      if (!f) continue;
+      out.add(f);
+      if (f.includes('(')) continue;
+      const b = fold(f).toLowerCase();
+      out.add(b);
+      const p = regular ? plurale(b) : null;
+      if (p) out.add(p);
+    }
+    return [...out];
+  }
   if (type === 'luoghi') return [...new Set([e.nome_it, ...(e.forme || [])])];
   return [...new Set([e.nome, ...(e.forme || [])])];
 }
@@ -47,9 +66,11 @@ function compile() {
     for (const f of forms(type, entry)) {
       if (!f || f.includes('(')) continue;
       const k = norm(f);
+      if (!k) continue;
       if (STOP.has(k)) continue;
-      if (map.has(k)) { if (map.get(k).entry !== entry) amb.add(k); continue; }
-      map.set(k, {type, entry, form: f}); list.push(f);
+      if (map.has(k)) { if (map.get(k).entry !== entry) amb.add(k); }
+      else map.set(k, {type, entry, form: f});
+      list.push(f);                       // anche le forme che coincidono dopo il confronto (bekà/beka) entrano nell'espressione
     }
   };
   if (isOn('misure')) for (const e of raw.measures || []) if (e.categoria !== 'moneta') add('misure', e);

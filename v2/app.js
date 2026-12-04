@@ -611,6 +611,8 @@ function openAa() {
     const wrap = document.createElement('div'); wrap.className = 'grp';
     const wl = document.createElement('p'); wl.className = 'grp-l'; wl.textContent = 'Parole spiegate';
     wrap.append(wl);
+    const wh = document.createElement('p'); wh.className = 'hint'; wh.textContent = 'Le parole sottolineate si toccano per la scheda, in ogni modalità di lettura.';
+    wrap.append(wh);
     for (const t of parole.TYPES) {
       const row = document.createElement('button');
       row.className = 'row sw'; row.setAttribute('role', 'switch');
@@ -706,7 +708,7 @@ function bind() {
   $('text').addEventListener('click', e => {
     const t = e.target;
     const word = t.closest('.pw');
-    if (word && mode() === 'studio') { openWord(word); return; }
+    if (word && !sel.size) { openWord(word); return; }          // la parola sottolineata (in ogni modalità) apre la scheda
     const xr = t.closest('.xr');
     if (xr) { const sp = xr.closest('.v'); if (sp) { openRefsSheet(sp); return; } }
     const mark = t.closest('.mn');

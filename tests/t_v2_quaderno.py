@@ -139,7 +139,7 @@ def test_v2_quaderno_vuoto_spiega_come_si_scrive(env, dev):
     open_quaderno(pg)
     check('Nessuna meditazione ancora' in pg.inner_text('#pane'), 'stato vuoto')
     check('tocca «Nota»' in pg.inner_text('#pane'), 'come si scrive una meditazione')
-    check(pg.evaluate('!document.querySelector("#pane .plus, #pane [aria-label=\\"Nuova meditazione\\"]")'), 'nessun pulsante «+»: si crea dalla selezione')
+    check(pg.is_visible('#pane .q-add'), 'il «+» per scrivere da qui è visibile nella scheda Meditazioni')
 
 
 @test()
@@ -173,3 +173,39 @@ def test_v2_due_meditazioni_stesso_versetto(env, dev):
     pg.goto('http://localhost/'); pg.wait_for_selector('#greet'); pg.wait_for_timeout(400)
     old = pg.evaluate('''async()=>{const n=await import('/js/core/notes.js'); return n.noteIds().filter(id=>id.startsWith('42.1.1.1.'))}''')
     eq(len(old), 2, 'la vecchia app vede le due meditazioni')
+
+
+@test()
+def test_v2_quaderno_nuova_meditazione_libera_e_su_passo(env, dev):
+    import re
+    pg = v2(env, dev)
+    open_quaderno(pg)
+    pg.click('#pane .q-add'); pg.wait_for_selector('#sheet .panel')
+    pg.click('#sheet button:has-text("Meditazione libera")'); pg.wait_for_selector('#editor:not([hidden])')
+    check(pg.evaluate('document.getElementById("ed-ref").disabled'), 'riferimento della libera non è un link')
+    pg.fill('#ed-text', 'Pensiero libero\nSeconda riga'); pg.wait_for_timeout(120)
+    pg.click('#ed-done'); pg.wait_for_timeout(200)
+    free = keys(pg, 'margine.nota.free.')
+    eq(len(free), 1, 'una meditazione libera salvata')
+    check(re.fullmatch(r'margine\.nota\.free\.[0-9a-f-]{36}', free[0]) is not None, 'id libero nel formato del backend: ' + free[0])
+    open_quaderno(pg)
+    check('Pensiero libero' in titles(pg), 'la libera compare nel Quaderno')
+    pg.click('#pane .q-add'); pg.wait_for_selector('#sheet .panel')
+    pg.click('#sheet button:has-text("Su un passo")'); pg.fill('#sheet input[name="passo"]', 'Gv 3,16')
+    pg.press('#sheet input[name="passo"]', 'Enter'); pg.wait_for_selector('#editor:not([hidden])')
+    eq(pg.inner_text('#ed-ref'), 'Giovanni 3,16', 'riferimento del passo nell\'editor')
+    check(not pg.evaluate('document.getElementById("ed-ref").disabled'), 'sul passo il riferimento apre il lettore')
+    pg.fill('#ed-text', 'Dio ha tanto amato il mondo'); pg.wait_for_timeout(120)
+    pg.click('#ed-done'); pg.wait_for_timeout(200)
+    open_quaderno(pg)
+    check('Dio ha tanto amato il mondo' in titles(pg), 'la meditazione su un passo compare')
+    pg.click('#pane .seg button:has-text("Per libro")'); pg.wait_for_timeout(120)
+    subs = pg.evaluate('[...document.querySelectorAll("#pane .sub")].map(e=>e.textContent)')
+    eq(subs[-1], 'Libere', 'per libro: le libere in fondo, nel gruppo «Libere»')
+    # la vecchia app legge le stesse note
+    ids = pg.evaluate('import("/js/core/notes.js").then(m=>({ids:m.noteIds(), ref:m.ref(m.noteIds().find(i=>i.startsWith("free.")))}))')
+    check(any(i.startswith('free.') for i in ids['ids']), 'la vecchia app vede la meditazione libera: ' + str(ids))
+    eq(ids['ref'], 'Meditazione libera', 'la vecchia app la chiama «Meditazione libera»')
+    check(any(i.startswith('42.3.16.16.') for i in ids['ids']), 'la vecchia app vede la meditazione su Gv 3,16')
+    shot(pg, 'v2-quaderno-nuova-' + dev)
+    pg.screenshot(path=str(harness.ROOT / 'demo' / ('quaderno-piu-' + ('telefono' if dev == 'phone' else 'pc') + '.png')))

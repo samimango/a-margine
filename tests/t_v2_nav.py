@@ -135,3 +135,15 @@ def test_v2_cerca_filtri_avanzati(env, dev):
     check(pg.evaluate('!!document.querySelector(".panel .row.sw")'), 'interruttore «Anche nelle mie meditazioni»')
     pg.click('.panel .seg button:has-text("Nuovo")'); pg.click('.panel button:has-text("Applica")'); pg.wait_for_timeout(250)
     check(pg.evaluate('document.querySelector("#pane .sec-filter").classList.contains("on")'), 'con un filtro attivo il segno si accende')
+
+
+@test()
+def test_v2_cerca_fuoco_sul_contenitore(env, dev):
+    pg = v2(env, dev)
+    pg.click('#tabs [data-sec="cerca"]'); pg.wait_for_selector('#pane .sec-input'); pg.wait_for_timeout(150)
+    pg.click('#pane .sec-input'); pg.wait_for_timeout(150)
+    eq(pg.evaluate('getComputedStyle(document.querySelector("#pane .sec-input")).outlineStyle'), 'none', 'nessun rettangolo sul campo')
+    check(pg.evaluate('getComputedStyle(document.querySelector("#pane .sec-search")).boxShadow') != 'none', 'fuoco visibile sul contenitore')
+    eq(pg.evaluate('getComputedStyle(document.querySelector("#pane .sec-search")).borderRadius'), '12px', 'stesso raggio del contenitore')
+    if dev == 'phone':
+        pg.screenshot(path=str(harness.ROOT / 'demo' / 'cerca-fuoco-telefono.png'))

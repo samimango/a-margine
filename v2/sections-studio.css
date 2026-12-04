@@ -54,9 +54,11 @@
 /* Convertitore */
 .st-conv { background: var(--panel); border-radius: 12px; padding: 12px 14px; margin: 4px 0 18px; box-shadow: 0 0 0 .5px var(--line); }
 .st-conv-t { margin: 0 0 8px; font-weight: 600; }
-.st-conv-form { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; }
+.st-conv-form { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); gap: 8px; align-items: stretch; }
+.st-conv-form .st-input { min-width: 0; }
 .st-conv-out { margin-top: 6px; }
-.st-conv-row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: .5px solid var(--line); }
+.st-conv-g { margin: 12px 0 2px; font-size: 13px; font-weight: 600; color: var(--dim); }
+.st-conv-row { display: block; margin: 0; padding: 8px 0; border-top: .5px solid var(--line); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
 .st-conv-n { font-variant-numeric: tabular-nums; }
 .st-conv-u { color: var(--dim); }
 

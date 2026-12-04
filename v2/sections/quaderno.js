@@ -4,7 +4,7 @@
    vecchia app ha già (colore + significato in label.<i>). Non esistono altre categorie: nessun campo nuovo. */
 import * as notes from '../core/notes.js';
 import * as chapters from '../core/chapters.js';
-import {names, colorNames, bmRef} from '../core/bible.js';
+import {names, colorNames, bmRef, parseRef} from '../core/bible.js';
 import {on} from '../core/bus.js';
 import {h, shortText} from '../core/dom.js';
 import {segmented, openSheet, closeSheet, toast} from '../ui.js';
@@ -35,7 +35,8 @@ export function mount(el, ctx) {
   const st = {tab: 'med', sort: 'date', edit: false};
   const tabs = h('div', {class: 'segwrap'});
   const body = h('div', {class: 'sec-body'});
-  el.append(h('div', {class: 'sec-col'}, h('h1', {class: 'sec-title', text: 'Quaderno'}), tabs, body));
+  const add = h('button', {class: 'q-add', type: 'button', 'aria-label': 'Nuova meditazione', text: '+', on: {click: newMeditation}});
+  el.append(h('div', {class: 'sec-col'}, h('div', {class: 'q-head'}, h('h1', {class: 'sec-title', text: 'Quaderno'}), add), tabs, body));
 
   const openNote = (id) => {
     const [b, c, f, t] = id.startsWith('free.') ? [null, null, 1, 1] : [...idParts(id).slice(0, 4)];
@@ -44,6 +45,33 @@ export function mount(el, ctx) {
 
   function drawTabs() {
     tabs.replaceChildren(segmented([['med', 'Meditazioni'], ['col', 'Evidenziati'], ['bm', 'Segnalibri']], st.tab, v => { st.tab = v; st.edit = false; draw(); drawTabs(); }, 'Quaderno'));
+    add.hidden = st.tab !== 'med';
+  }
+
+  /* «+»: una meditazione su un passo (riferimento scritto come nel selettore) oppure libera.
+     L'editor crea l'id alla prima lettera (notes.newId / notes.newFreeId), come nel lettore: niente note vuote. */
+  function newMeditation() {
+    openSheet({title: 'Nuova meditazione', build: ({body: sb, close}) => {
+      const free = h('button', {class: 'row sw', type: 'button', text: 'Meditazione libera'});
+      free.addEventListener('click', () => { close(true); editor.open({id: null, b: null, c: null, from: 1, to: 1}); });
+      const hint = h('p', {class: 'hint', text: 'Su un passo: scrivi il riferimento, per esempio Gv 3,16 o Rm 8,28-30.'});
+      const onPasso = h('button', {class: 'row sw', type: 'button', text: 'Su un passo'});
+      const form = h('form', {class: 'fld', 'aria-label': 'Riferimento del passo'});
+      const input = h('input', {type: 'text', placeholder: 'Gv 3,16', 'aria-label': 'Riferimento', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', name: 'passo', 'data-form-type': 'other', 'data-lpignore': 'true'});
+      const msg = h('p', {class: 'hint', role: 'status'});
+      const go = h('button', {class: 'pill solid', type: 'submit', text: 'Apri l’editor'});
+      form.append(input, msg, go);
+      form.hidden = true;
+      onPasso.addEventListener('click', () => { form.hidden = false; input.focus(); });
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const r = parseRef(input.value);
+        if (!r || r.v1 == null) { msg.textContent = 'Scrivi il libro, il capitolo e il versetto, per esempio Gv 3,16.'; return; }
+        close(true);
+        editor.open({id: null, b: r.book, c: r.ch, from: r.v1, to: r.v2 ?? r.v1});
+      });
+      sb.append(hint, free, onPasso, form);
+    }});
   }
 
   /* ---- Meditazioni ---- */
@@ -53,7 +81,9 @@ export function mount(el, ctx) {
     const r = h('button', {class: 'row q-row', type: 'button'});
     const txt = h('span', {class: 'grow'}, h('span', {class: 'q-title', text: firstLine(rec.note)}), h('span', {class: 'q-meta', text: [notes.ref(id), dayFmt(rec.t)].filter(Boolean).join(' · ')}));
     // il segno del colore occupa sempre lo stesso spazio, così i titoli restano allineati
-    r.append(rec.color != null ? h('span', {class: 'dot k' + rec.color, 'aria-hidden': 'true'}) : h('span', {class: 'dot dot-none', 'aria-hidden': 'true'}), txt);
+    // senza colore niente segno e niente rientro: solo se il colore c'è
+    if (rec.color != null) r.append(h('span', {class: 'dot k' + rec.color, 'aria-hidden': 'true'}));
+    r.append(txt);
     r.addEventListener('click', () => openNote(id));
     return {node: r, b, c, f, t: rec.t || 0, color: rec.color ?? 9};
   }
@@ -70,7 +100,7 @@ export function mount(el, ctx) {
     if (st.sort === 'book') {
       rows.sort(byBook);
       const groups = new Map();
-      for (const x of rows) { const key = x.b ?? 'free'; if (!groups.has(key)) groups.set(key, {title: x.b == null ? 'Meditazioni libere' : names[x.b], items: []}); groups.get(key).items.push(x.node); }
+      for (const x of rows) { const key = x.b ?? 'free'; if (!groups.has(key)) groups.set(key, {title: x.b == null ? 'Libere' : names[x.b], items: []}); groups.get(key).items.push(x.node); }
       for (const g of groups.values()) body.append(h('p', {class: 'sub', text: g.title}), h('div', {class: 'q-list'}, ...g.items));
       return;
     }
