@@ -3,7 +3,8 @@
    (store «chapters», valore {text, saved}) e stessa cache dei titoli «margine-v2-titoli» (store «titoli», valore {titoli, salvato}).
    Differenza rispetto a chapters.fetchChapter: una sola richiesta per capitolo, da cui si ricavano testo e titoli
    (fetchChapter non espone la risposta HTML e titoli.js ne farebbe una seconda). core/ non viene toccato.
-   Stato in localStorage «margine.v2.offline»: {state, next, done, total, bytes, missing, avg, owner, beat, msg}. */
+   Un capitolo è «pronto» con testo in cache E titoli con p === PARSER; «Pronta offline» solo con tutti pronti (ok: true).
+   Stato in localStorage «margine.v2.offline»: {state, ok, net, keep, next, done, total, bytes, missing, avg, owner, beat, msg}. */
 import * as store from './core/store.js';
 import * as api from './core/api.js';
 import * as chapters from './core/chapters.js';
@@ -52,10 +53,14 @@ function set(patch) {
   return next;
 }
 
-/* Testo della riga di stato: «Non scaricata», «1.034 di 1.189 capitoli», «Scaricata · 5,1 MB» */
+/* «Pronta offline» solo con tutti i capitoli salvati CON i titoli del parser attuale (ok: true, scritto dal download o da verify()) */
+const complete = s => s.state === 'done' && s.ok === true;
+
+/* Testo della riga di stato: «Non scaricata», «1.034 di 1.189 capitoli», «Pronta offline · 5,1 MB».
+   Il conteggio è dei capitoli con testo salvato: non scende mai durante un download. */
 export function statusText() {
   const s = get(), total = s.total || TOTAL, done = s.done || 0;
-  if (s.state === 'done') return 'Pronta offline · ' + mb(s.bytes || 0);
+  if (complete(s)) return 'Pronta offline · ' + mb(s.bytes || 0);
   if (!done) return 'Non scaricata';
   return nf(done) + ' di ' + nf(total) + ' capitoli';
 }
@@ -100,6 +105,32 @@ async function idbDelete(name, store, keys) {
   });
 }
 
+/* ---------- Chiavi salvate ----------
+   «Con testo»: capitolo in margine-cache. «Pronto»: anche la voce in margine-v2-titoli con p === PARSER
+   (le voci di un parser precedente non valgono: il capitolo si riscarica). */
+async function titlesKeys() {
+  const db = await openDb(TIT_DB, TIT_STORE).catch(() => null);
+  if (!db) return [];
+  return new Promise(resolve => {
+    const out = [];
+    try {
+      const req = db.transaction(TIT_STORE).objectStore(TIT_STORE).openCursor();
+      req.onsuccess = () => {
+        const c = req.result;
+        if (!c) return resolve(out);
+        if (c.value && c.value.p === PARSER) out.push(c.key);
+        c.continue();
+      };
+      req.onerror = () => resolve([]);
+    } catch { resolve([]); }
+  });
+}
+async function readyKeys() {
+  const text = new Set(await chapters.cachedSections().catch(() => []));
+  const tit = new Set(await titlesKeys());
+  return {text, tit, ready: new Set([...tit].filter(k => text.has(k)))};
+}
+
 /* ---------- Un capitolo: una richiesta, testo e titoli ---------- */
 const enc = s => new TextEncoder().encode(JSON.stringify(s)).length;
 async function grab(b, c, key) {
@@ -122,7 +153,7 @@ async function fetchOne(b, c, key) {
       return await grab(b, c, key);
     } catch (err) {
       if (err.skip || api.isInvalid(err)) throw Object.assign(err, {skip: true});
-      if (err.offline) throw err;
+      if (err.offline || navigator.onLine === false) throw Object.assign(err, {offline: true});   // fetch cade con la rete assente: attesa, non errore
       if (api.isAuthError(err)) throw Object.assign(err, {kind: 'auth'});
       if (QUOTA_RX.test(err && err.message || '')) throw Object.assign(err, {kind: 'quota'});
       lastErr = err;
@@ -132,40 +163,50 @@ async function fetchOne(b, c, key) {
 }
 
 /* ---------- Ciclo di download: uno alla volta, saltando i capitoli già in cache ---------- */
-let looping = false, retryTimer = 0;
+let looping = false, pendingResume = false, retryTimer = 0;
 const leaseTaken = s => Boolean(s.owner && s.owner !== ME && Date.now() - (s.beat || 0) < LEASE_MS);
+/* Stop per rete assente: si riprende da solo al ritorno della rete (net: true) */
+const waitNet = msg => ({state: 'waiting', owner: null, net: true, msg});
+/* Chiede a iOS e ai browser di non cancellare il testo scaricato; senza il permesso il sistema può liberare spazio */
+const askPersist = async () => {
+  try { return navigator.storage?.persist ? (await navigator.storage.persist()) === true : false; } catch { return false; }
+};
 
 async function work() {
   const list = plan();
   const s0 = get();
   if (leaseTaken(s0)) return set({msg: 'Il download è in corso in un’altra scheda.'});
-  navigator.storage?.persist?.().catch(() => {});      // iOS e i browser non cancellano il testo scaricato
-  const have = new Set(await chapters.cachedSections().catch(() => []));
-  const tally = () => list.filter(x => have.has(x.key)).length;
-  let i = Math.min(s0.next || 0, list.length), done = tally(), bytes = s0.bytes || 0, missing = s0.missing || 0, avg = s0.avg || 1000;
-  set({state: 'running', owner: ME, beat: Date.now(), total: list.length, done});
+  askPersist().then(keep => set({keep}));
+  const {text, ready} = await readyKeys();
+  const have = new Set(ready);                       // non si riscaricano: testo e titoli aggiornati
+  let done = list.filter(x => text.has(x.key)).length;   // capitoli con testo: il conteggio non scende
+  // Ogni ciclo parte dal primo capitolo: quelli già pronti si saltano, così i capitoli con titoli vecchi di un tratto precedente non sfuggono
+  let i = 0, bytes = s0.bytes || 0, missing = 0, avg = s0.avg || 1000;
+  set({state: 'running', owner: ME, beat: Date.now(), total: list.length, done, net: false, ok: false});
   wake();
   while (i < list.length) {
     const cur = get();
     if (cur.state !== 'running' || cur.owner !== ME) return set({owner: cur.owner === ME ? null : cur.owner});
-    if (navigator.onLine === false || !api.isConfigured()) {
-      return set({state: 'waiting', owner: null, next: i, msg: navigator.onLine === false ? 'In attesa della rete.' : 'Collegati a Google per scaricare.'});
+    if (navigator.onLine === false) return set({...waitNet('In attesa della rete.'), next: i});
+    if (!api.isConfigured()) {
+      return set({state: 'waiting', owner: null, net: false, next: i, msg: 'Collegati a Google per scaricare.'});
     }
     const {b, c, key} = list[i];
     if (have.has(key)) { i++; set({next: i}); continue; }
     const t0 = performance.now();
     try {
       bytes += await fetchOne(b, c, key);
-      have.add(key); done++;
+      if (!text.has(key)) { text.add(key); done++; }   // una riscarica non conta due volte
+      have.add(key);
       avg = Math.round(avg * 0.8 + (performance.now() - t0 + 450) * 0.2);
     } catch (err) {
       if (err.skip) { missing++; }
-      else if (err.offline) return set({state: 'waiting', owner: null, next: i, msg: 'In attesa della rete.'});
+      else if (err.offline) return set({...waitNet('In attesa della rete.'), next: i});
       else if (err.kind === 'quota') return set({state: 'stopped', owner: null, next: i, msg: QUOTA_MSG});
       else if (err.kind === 'auth') return set({state: 'stopped', owner: null, next: i, msg: AUTH_MSG});
       else {
         scheduleRetry();
-        return set({state: 'waiting', owner: null, next: i, msg: 'Il servizio non risponde. Riprovo tra poco.'});
+        return set({state: 'waiting', owner: null, net: false, next: i, msg: 'Il servizio non risponde. Riprovo tra poco.'});
       }
     }
     i++;
@@ -173,16 +214,24 @@ async function work() {
     await sleep(gapMs());
   }
   releaseWake();
-  if (done >= list.length) set({state: 'done', owner: null, next: list.length, done, bytes, missing, avg, msg: ''});
-  else set({state: 'stopped', owner: null, next: list.length, done, bytes, missing, avg,
-    msg: 'Non è completa: ' + nf(list.length - done) + (list.length - done === 1 ? ' capitolo non è disponibile' : ' capitoli non sono disponibili') + ' nella fonte. «Pronta offline» compare solo con tutti i capitoli salvati.'});
+  const left = list.filter(x => !have.has(x.key)).length;
+  if (left === 0) set({state: 'done', ok: true, owner: null, net: false, next: list.length, done, bytes, missing, avg, msg: ''});
+  else set({state: 'stopped', ok: false, owner: null, net: false, next: list.length, done, bytes, missing, avg,
+    msg: 'Non è completa: ' + nf(left) + (left === 1 ? ' capitolo non è disponibile' : ' capitoli non sono disponibili') + ' nella fonte. «Pronta offline» compare solo con tutti i capitoli salvati.'});
 }
 
 async function run() {
-  if (looping || !api.isConfigured()) return;
+  if (!api.isConfigured()) return;
+  if (looping) { pendingResume = true; return; }     // una ripresa arrivata durante il ciclo non va persa
   looping = true;
   try { await work(); } catch (err) { set({state: 'stopped', owner: null, msg: 'Download interrotto: ' + (err.message || 'errore')}); }
-  finally { looping = false; if (get().bg && !document.hidden) setTimeout(resume, 300); }
+  finally {
+    looping = false;
+    const s = get();
+    const again = pendingResume && (s.state === 'running' || s.net === true);
+    pendingResume = false;
+    if (again || (s.bg && !document.hidden)) setTimeout(resume, 300);
+  }
 }
 function scheduleRetry() {
   clearTimeout(retryTimer);
@@ -206,21 +255,32 @@ function releaseWake() { try { lock?.release(); } catch {} lock = null; }
 /* All'apertura: controlla che i capitoli salvati ci siano ancora tutti (il sistema può liberare spazio) */
 export async function verify() {
   const s = get(); if (!s.state || s.state === 'idle') return;
-  const keys = new Set(await chapters.cachedSections().catch(() => []));
-  const n = plan().filter(x => keys.has(x.key)).length;
-  if (s.state === 'done' && n < plan().length) set({state: 'idle', done: n, next: 0, msg: 'Una parte della copia è stata rimossa dal sistema. Riprendi il download: i capitoli rimasti non si riscaricano.'});
-  else if (n !== s.done) set({done: n});
+  if (s.state === 'running' || s.state === 'waiting') return;   // durante il ciclo di download il conteggio lo tiene il ciclo stesso
+  const {text, ready} = await readyKeys();
+  const list = plan(), total = list.length;
+  const nText = list.filter(x => text.has(x.key)).length;
+  const nReady = list.filter(x => ready.has(x.key)).length;
+  if (s.state === 'done') {
+    if (nReady === total) { if (s.ok !== true || s.done !== total) set({ok: true, done: total}); return; }
+    // «Pronta offline» non vale più: torna in idle e dice cosa manca
+    const noText = total - nText;
+    if (noText === 0) set({state: 'idle', ok: false, done: nText, next: 0, msg: 'Aggiornamento: ' + nf(total - nReady) + ' capitoli senza titoli. Premi per completare.'});
+    else set({state: 'idle', ok: false, done: nText, next: 0, msg: 'Una parte della copia è stata rimossa dal sistema. Riprendi il download: si riscaricano solo i capitoli mancanti.'});
+    return;
+  }
+  if (nText !== s.done) set({done: nText});
 }
-/* Vero solo se tutti i capitoli sono salvati: la ricerca può allora restare sul dispositivo */
-export const isComplete = () => get().state === 'done';
+/* Vero solo se tutti i capitoli sono salvati con i titoli attuali: la ricerca può allora restare sul dispositivo */
+export const isComplete = () => complete(get());
 
 /* Riprende da solo: all'apertura della Home, al ritorno della rete e quando l'app torna in primo piano.
    Non riparte se l'utente ha messo in pausa o se la quota/la chiave hanno fermato il download. */
 export function resume() {
   const s = get();
-  if (looping || !api.isConfigured()) return;
+  if (!api.isConfigured()) return;
   if (s.state !== 'running' && s.state !== 'waiting') return;
   if (navigator.onLine === false) return;
+  if (looping) { pendingResume = true; return; }      // il ciclo in corso riprende alla sua fine
   if (leaseTaken(s)) return;
   if (s.bg) set({bg: false, msg: 'Ripreso da dove era rimasto.'});
   run();
@@ -285,7 +345,8 @@ function paintSheet(body) {
   const msg = h('p', {class: 'of-msg', 'aria-live': 'polite'});
   const actions = h('div', {class: 'of-actions'});
   const storageEl = h('p', {class: 'of-detail'});
-  body.append(lead, status, bar, detail, msg, actions, storageEl);
+  const keepEl = h('p', {class: 'of-detail'});
+  body.append(lead, status, bar, detail, msg, actions, storageEl, keepEl);
 
   const btn = (label, fn, cls = '') => h('button', {class: 'pill ' + cls, type: 'button', text: label, on: {click: fn}});
 
@@ -301,10 +362,11 @@ function paintSheet(body) {
     msg.textContent = !api.isConfigured() ? 'Funziona solo se sei collegato a Google: collega l’account da Impostazioni › Account Google.' : (s.msg || '');
     storageEl.textContent = storageText;
     actions.replaceChildren();
+    keepEl.textContent = s.keep === false ? 'Il sistema potrebbe liberare spazio se ne ha bisogno.' : '';
     if (!api.isConfigured()) return;
     if (running) {
       actions.append(btn('Pausa', () => { pause(); paint(); }));
-    } else if (s.state !== 'done' || (s.done || 0) < total) {
+    } else if (!complete(s)) {
       actions.append(btn(done ? 'Riprendi' : 'Scarica tutta la Bibbia', () => { start(); paint(); }, 'solid'));
     }
     if (ownKeys().length) {
@@ -332,7 +394,7 @@ function paintSheet(body) {
 /* ---------- Ascolto: rete e primo piano ---------- */
 if (typeof window !== 'undefined') {
   window.addEventListener('online', resume);
-  window.addEventListener('offline', () => { if (get().state === 'running') set({state: 'waiting', owner: null, msg: 'In attesa della rete.'}); });
+  window.addEventListener('offline', () => { if (get().state === 'running') set(waitNet('In attesa della rete.')); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); else { wake(); resume(); } });
   window.addEventListener('pagehide', suspend);
   window.addEventListener('pageshow', () => { wake(); resume(); });

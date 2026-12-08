@@ -342,3 +342,99 @@ def test_versione_e_novita(env, dev):
     pg.click('#sheet .row:has-text("Versione e novità")'); pg.wait_for_selector('#sheet .sheet-body li')
     check(pg.locator('#sheet .sheet-body li').count() >= 3, 'novità elencate')
     check('Versione' in pg.inner_text('#sheet .sheet-body'), 'versione indicata')
+
+
+def seed_idb(pg, db, store, key, value):
+    """Scrive una voce in un database IndexedDB dell'app (stessa versione 1 e stesso store)"""
+    pg.evaluate('''([db,store,key,value])=>new Promise((res,rej)=>{const r=indexedDB.open(db,1);
+        r.onupgradeneeded=()=>r.result.createObjectStore(store);r.onerror=()=>rej(r.error);
+        r.onsuccess=()=>{const d=r.result;const tx=d.transaction(store,'readwrite');tx.objectStore(store).put(value,key);
+        tx.oncomplete=()=>{d.close();res(true)};tx.onerror=()=>rej(tx.error)}})''', [db, store, key, value])
+
+
+def set_state(pg, state):
+    """Scrive lo stato del download come lo avrebbe lasciato una versione precedente (senza il flag ok)"""
+    pg.evaluate('s=>localStorage.setItem("margine.v2.offline", JSON.stringify(s))', state)
+
+
+@test('phone')
+def test_offline_titoli_vecchi_riscaricati(env, dev):
+    """Capitolo con testo ma titoli di un parser precedente (p=1) viene riscaricato; uno con titoli p=2 no"""
+    srv = fixture_srv(env)
+    pg = base.start(env, dev, srv=srv, url='/v2/', storage=DARK, init='globalThis.__offlineTest=' + json.dumps({'limit': 3, 'gap': [10, 20], 'retry': [20, 40, 80]}))
+    seed_idb(pg, 'margine-cache', 'chapters', '0.1', {'text': {'0.1.1': 'Testo vecchio'}, 'saved': 1})
+    seed_idb(pg, 'margine-v2-titoli', 'titoli', '0.1', {'titoli': {'0.1.1': ['Titolo vecchio']}, 'p': 1, 'salvato': 1})
+    seed_idb(pg, 'margine-cache', 'chapters', '0.2', {'text': {'0.2.1': 'Testo'}, 'saved': 1})
+    seed_idb(pg, 'margine-v2-titoli', 'titoli', '0.2', {'titoli': {}, 'p': 2, 'salvato': 1})
+    open_sheet(pg)
+    click_btn(pg, 'Scarica tutta la Bibbia')
+    wait_status(pg, 'Pronta offline', timeout=30000)
+    refs = dl_refs(srv)
+    check('Genesi 1' in refs, 'testo con titoli p=1: riscaricato')
+    check('Genesi 2' not in refs, 'testo con titoli p=2: non riscaricato')
+    eq(sorted(refs), ['Genesi 1', 'Genesi 3'], 'solo i capitoli senza titoli aggiornati')
+    eq(idb_get(pg, 'margine-v2-titoli', 'titoli', '0.1')['p'], 2, 'titoli di Genesi 1 aggiornati al parser attuale')
+    eq(idb_get(pg, 'margine-v2-titoli', 'titoli', '0.1')['titoli'], {'0.1.1': ['La creazione']}, 'titoli nuovi di Genesi 1')
+
+
+@test('phone')
+def test_offline_done_senza_titoli_torna_idle(env, dev):
+    """«Done» con capitoli senza titoli aggiornati: verify() torna a idle con il messaggio, mai «Pronta offline»; con i titoli p=2 torna pronta"""
+    srv = fixture_srv(env)
+    pg = base.start(env, dev, srv=srv, url='/v2/', storage=DARK, init='globalThis.__offlineTest=' + json.dumps({'limit': 3, 'gap': [10, 20], 'retry': [20, 40, 80]}))
+    for k in ['0.1', '0.2', '0.3']:
+        seed_idb(pg, 'margine-cache', 'chapters', k, {'text': {k + '.1': 'Testo'}, 'saved': 1})
+    set_state(pg, {'state': 'done', 'done': 3, 'total': 3, 'next': 3, 'bytes': 1000, 'msg': ''})
+    pg.evaluate('()=>import("/v2/offline.js").then(m=>m.verify())')
+    open_sheet(pg)
+    msg = pg.inner_text('#sheet .of-msg')
+    check('Aggiornamento: 3 capitoli senza titoli. Premi per completare.' in msg, 'messaggio di aggiornamento: ' + msg)
+    check('Pronta offline' not in pg.inner_text('#sheet'), 'niente «Pronta offline» con titoli mancanti')
+    check(has_btn(pg, 'Riprendi'), 'pulsante per completare')
+    # ora i titoli ci sono, con il parser attuale: torna «Pronta offline» senza riscaricare
+    for k in ['0.1', '0.2', '0.3']:
+        seed_idb(pg, 'margine-v2-titoli', 'titoli', k, {'titoli': {}, 'p': 2, 'salvato': 1})
+    set_state(pg, {'state': 'done', 'done': 3, 'total': 3, 'next': 3, 'bytes': 1000, 'msg': ''})
+    pg.evaluate('()=>import("/v2/offline.js").then(m=>m.verify())')
+    wait_status(pg, 'Pronta offline', timeout=5000)
+    eq(dl_refs(srv), [], 'nessun capitolo riscaricato')
+
+
+@test('phone')
+def test_offline_rete_caduta_durante_attesa_riprende(env, dev):
+    """Rete che cade mentre un capitolo aspetta di essere ritentato e torna prima della fine dell'attesa: il download riprende da solo"""
+    srv = fixture_srv(env)
+    failed = {'n': 0}
+    orig = srv.handle
+    def drop_once(body):
+        req = json.loads(body)
+        if req.get('method') == 'chapter' and req.get('data') == 'Genesi 1' and failed['n'] == 0:
+            failed['n'] += 1; srv.reqs.append(req)
+            return None   # richiesta interrotta
+        return orig(body)
+    srv.handle = drop_once
+    pg = base.start(env, dev, srv=srv, url='/v2/', storage=DARK, init='globalThis.__offlineTest=' + json.dumps({'limit': 4, 'gap': [10, 20], 'retry': [1500, 1500, 1500]}))
+    open_sheet(pg)
+    click_btn(pg, 'Scarica tutta la Bibbia')
+    deadline = time.time() + 20
+    while failed['n'] < 1 and time.time() < deadline: pg.wait_for_timeout(50)
+    pg.context.set_offline(True)          # il tentativo successivo è in attesa: la rete cade e torna prima che scada
+    pg.wait_for_timeout(300)
+    pg.context.set_offline(False)
+    wait_status(pg, 'Pronta offline', timeout=40000)
+    refs = dl_refs(srv)
+    eq(len(set(refs)), 4, 'tutti i 4 capitoli')
+    eq(len(refs), 5, 'solo il capitolo interrotto è stato ripetuto (5 richieste in tutto)')
+    eq(len(planned(pg, 4)), 4, 'capitoli in cache')
+
+
+@test('phone')
+def test_offline_persist_rifiutato_avvisa(env, dev):
+    """navigator.storage.persist() rifiutato: nel foglio compare la riga discreta sul possibile spazio liberato dal sistema"""
+    srv = fixture_srv(env)
+    pg = base.start(env, dev, srv=srv, url='/v2/', storage=DARK, init='globalThis.__offlineTest=' + json.dumps({'limit': 2, 'gap': [10, 20], 'retry': [20, 40, 80]}))
+    pg.evaluate('()=>{navigator.storage.persist=()=>Promise.resolve(false)}')
+    open_sheet(pg)
+    click_btn(pg, 'Scarica tutta la Bibbia')
+    wait_status(pg, 'Pronta offline', timeout=30000)
+    pg.wait_for_function('()=>document.querySelector("#sheet").innerText.includes("Il sistema potrebbe liberare spazio se ne ha bisogno")', timeout=5000)
