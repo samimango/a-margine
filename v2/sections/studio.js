@@ -121,6 +121,10 @@ const libriPage = () => libreriaPage('Contesto dei libri',
   () => dati.books().then(all => all.map(b => ({key: norm(b.nome + ' ' + (b.sottotitolo || '')), node: b}))),
   x => li(x.node.nome, x.node.sottotitolo, () => openEntry('libro', String(x.node.i))));
 
+/* Voci senza contenuto: il codice resta, ma l'elenco le mostra solo quando hanno una fonte da cui leggere.
+   Per riattivarne una basta mettere true. */
+export const VOCI_IN_PREPARAZIONE = {dizionario: false};
+
 function dizionarioPage() {
   return {title: 'Dizionario biblico', render(body) {
     body.append(
@@ -171,7 +175,7 @@ function listPage() {
       ]),
       group('Libri', [
         li('Contesto dei libri', 'Autore, periodo, tema', open(libriPage())),
-        li('Dizionario biblico', 'In preparazione', open(dizionarioPage())),
+        ...(VOCI_IN_PREPARAZIONE.dizionario ? [li('Dizionario biblico', 'In preparazione', open(dizionarioPage()))] : []),
       ]));
   }};
 }
