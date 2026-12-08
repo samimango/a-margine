@@ -9,7 +9,7 @@ import {cover} from '../core/covers.js';
 import {names, counts, SECTIONS, fmtRef} from '../core/bible.js';
 import {segmented, closeSheet} from '../ui.js';
 import * as dati from '../studio/dati.js';
-import {alerts, liveStatus} from '../syncui.js';
+import {alerts, liveStatus, homeLine, openConflicts, openSyncStatus} from '../syncui.js';
 import * as offline from '../offline.js';
 
 const THEME_OPTIONS = [['light', 'Chiaro'], ['paper', 'Seppia'], ['dark', 'Scuro']];
@@ -34,6 +34,7 @@ function build(ctx) {
     h('header', {class: 'hm-head'},
       h('p', {class: 'hm-date', text: today}),
       h('h1', {class: 'hm-title', text: 'Home'})),
+    syncRow(ctx),
     section('Riprendi la lettura', resume(ctx)),
     section('Ultime meditazioni', meditations(ctx)),
     section('Libreria', library(ctx)),
@@ -51,6 +52,18 @@ function row(title, sub, onTap, value) {
     h('span', {class: 'chev', 'aria-hidden': 'true'}));
 }
 const quiet = text => h('p', {class: 'hm-quiet', text});
+
+/* ---------- Stato di sincronizzazione, sempre in alto. Toccarla apre il foglio giusto:
+   collega (non collegato), conflitti (da risolvere), stato (sincronizzato, in attesa, errore) ---------- */
+function syncRow(ctx) {
+  const el = h('button', {class: 'hm-syncrow', type: 'button', on: {click: () => {
+    const kind = el.dataset.kind;
+    if (kind === 'local') ctx.openConnect();
+    else if (kind === 'conflict') openConflicts();
+    else openSyncStatus();
+  }}});
+  return liveStatus(el, homeLine);
+}
 
 /* ---------- Riprendi la lettura ---------- */
 function resume(ctx) {

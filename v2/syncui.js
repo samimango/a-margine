@@ -23,17 +23,49 @@ export function statusLine(info = sync.syncInfo()) {
   return line;
 }
 
-/* Riga discreta che si aggiorna da sola finché è nel documento */
-export function liveStatus(el) {
+/* Testo della riga di stato in Home: «Sincronizzato · 2 min fa», «In attesa di rete · 3 modifiche da inviare»,
+   «Non collegato · Collega Google», «Conflitti da risolvere · 2 modifiche» */
+const ago = t => {
+  const min = Math.round((Date.now() - t) / 60000);
+  if (min < 1) return 'poco fa';
+  return min < 60 ? min + ' min fa' : hhmm(t);
+};
+export function homeLine(info = sync.syncInfo()) {
+  let line;
+  switch (info.kind) {
+    case 'local': return 'Non collegato · Collega Google';
+    case 'conflict': line = 'Conflitti da risolvere · ' + plural(info.conflicts, 'modifica', 'modifiche'); break;
+    case 'error': line = 'Errore di sincronizzazione'; break;
+    case 'offline': line = info.queued ? 'In attesa di rete · ' + plural(info.queued, 'modifica da inviare', 'modifiche da inviare') : 'In attesa di rete'; break;
+    case 'queued': line = 'In attesa di sincronizzazione · ' + plural(info.queued, 'modifica da inviare', 'modifiche da inviare'); break;
+    default: line = info.at ? 'Sincronizzato · ' + ago(info.at) : 'Sincronizzato nel tuo account Google';
+  }
+  if (info.rejected) line += ' · ' + plural(info.rejected, 'non salvata su Google', 'non salvate su Google');
+  return line;
+}
+
+/* Riga discreta che si aggiorna da sola finché è nel documento (fmt: testo della riga, di default statusLine) */
+export function liveStatus(el, fmt = statusLine) {
   const paint = () => {
     const info = sync.syncInfo();
-    el.textContent = statusLine(info);
+    el.textContent = fmt(info);
     el.dataset.kind = info.kind;
   };
   /* gli aggiornamenti successivi solo finché la riga è nel documento */
   for (const evt of ['sync:state', 'sync:done', 'config:changed', 'data:changed']) on(evt, () => { if (el.isConnected) paint(); });
+  /* «2 min fa» va avanti col tempo: si ridisegna ogni minuto, e il timer si ferma quando la riga esce dal documento */
+  const tick = setInterval(() => { if (el.isConnected) paint(); else clearInterval(tick); }, 60000);
   paint();
   return el;
+}
+
+/* Foglio «Sincronizzazione» (stato «sincronizzato», «in attesa», «errore»): testo e «Sincronizza ora» */
+export function openSyncStatus() {
+  openSheet({title: 'Sincronizzazione', build: ({body}) => {
+    const line = liveStatus(h('p', {class: 'hint', role: 'status'}), statusLine);
+    const btn = h('button', {class: 'pill', type: 'button', text: 'Sincronizza ora', on: {click: () => sync.synchronize()}});
+    body.append(line, btn);
+  }});
 }
 
 /* Avvisi: conflitti (con «Confronta») e note rifiutate (con «Apri», se è dato un modo per aprirle) */

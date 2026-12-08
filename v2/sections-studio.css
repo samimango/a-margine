@@ -118,6 +118,9 @@
 .hm-sec { margin: 22px 0 0; }
 .hm-sec-t { margin: 0 4px 8px; font-size: 13px; font-weight: 600; color: var(--dim); }
 .hm-quiet { margin: 4px 4px 0; color: var(--dim); font-size: 14px; line-height: 1.45; }
+.hm-syncrow { display: flex; align-items: center; width: 100%; min-height: 36px; margin: 8px 0 0; padding: 6px 4px; font-size: 13px; line-height: 1.3; color: var(--dim); text-align: left; }
+.hm-syncrow[data-kind="conflict"], .hm-syncrow[data-kind="error"] { color: var(--ink); font-weight: 600; }
+.hm-syncrow[data-kind="local"] { color: var(--accent-text); }
 .hm-resume { display: block; width: 100%; min-height: 44px; padding: 16px; border-radius: 14px; background: var(--panel); box-shadow: 0 0 0 .5px var(--line); }
 .hm-resume-t { display: block; font: 600 26px/1.2 var(--face, Georgia, serif); }
 .hm-resume-v { display: block; margin-top: 8px; font: 16px/1.5 var(--face, Georgia, serif); color: var(--ink); }
