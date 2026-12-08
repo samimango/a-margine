@@ -40,15 +40,13 @@ def test_studio_elenco_e_pagine(env, dev):
     pg = studio(env, dev)
     eq(pg.evaluate('document.body.dataset.sec'), 'studio', 'sezione attiva')
     eq(h1(pg), 'Studio', 'titolo grande')
-    for label in ['Atlante tradizionale', 'Atlante interattivo', 'Luoghi', 'Personaggi', 'Misure e monete', 'Contesto dei libri', 'Dizionario biblico']:
+    for label in ['Atlante tradizionale', 'Atlante interattivo', 'Luoghi', 'Personaggi', 'Misure e monete', 'Contesto dei libri']:
         check(pg.is_visible(f'#pane .st-li:has-text("{label}")'), 'voce: ' + label)
+    eq(pg.evaluate('[...document.querySelectorAll("#pane .st-li")].filter(e => e.textContent.includes("Dizionario biblico")).length'), 0, 'dizionario «In preparazione» nascosto dall\'elenco')
+    eq(pg.evaluate('[...document.querySelectorAll("#pane .st-li")].filter(e => e.textContent.includes("In preparazione")).length'), 0, 'nessuna voce «In preparazione» nell\'elenco')
     shot(pg, 'v2-studio-elenco-' + dev)
     pg.screenshot(path=str(harness.ROOT / 'demo' / ('studio-elenco-' + ('telefono' if dev == 'phone' else 'pc') + '.png')))
-    row(pg, 'Dizionario biblico')
-    eq(h1(pg), 'Dizionario biblico', 'pagina del dizionario')
-    check('In preparazione' in pg.inner_text('#pane'), 'dizionario: «In preparazione»')
-    back(pg)
-    eq(h1(pg), 'Studio', 'torna all\'elenco')
+    eq(h1(pg), 'Studio', 'titolo grande')
 
 
 @test()

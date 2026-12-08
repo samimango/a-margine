@@ -42,6 +42,15 @@ html[data-theme="dark"] .hit-mark { background: rgba(226, 182, 64, .34); }
 .grp { margin: 14px 0; }
 .grp-l { margin: 0 2px 8px; font-size: 13px; color: var(--dim); font-weight: 600; }
 .sec-apply { display: block; margin: 18px auto 0; }
+.sec-scope { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.sec-pill { min-height: var(--hit); padding: 0 14px; font-size: 15px; }
+.sec-pill.on { background: var(--accent-text); color: var(--bg); }
+.sec-grp { margin-bottom: 2px; }
+.sec-gh { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: var(--hit); margin-top: 8px; padding: 0 12px; border-radius: 12px; background: var(--chip); color: var(--ink); font-size: 15px; font-weight: 600; text-align: left; }
+.sec-gh-t { font-variant-numeric: tabular-nums; }
+.sec-gh .chev { margin-right: 4px; }
+.sec-gh[aria-expanded="false"] .chev { transform: rotate(-45deg); }
+.sec-books .pk-sep:first-child { margin-top: 4px; }
 
 /* ---- Quaderno ---- */
 .sec-body > .seg { margin-bottom: 12px; }

@@ -98,7 +98,8 @@ def test_v2_cerca_parola_e_risultato_apre_il_versetto(env, dev):
     rows = pg.evaluate('[...document.querySelectorAll("#pane .sec-hits .sec-row")].map(e=>e.querySelector(".sec-ref").textContent)')
     check('Giovanni 1,1' in rows, 'risultato con riferimento: ' + str(rows))   # testo di prova del capitolo
     check(pg.evaluate('!!document.querySelector("#pane .sec-snip mark.hit-mark")'), 'frase con la parola evidenziata')
-    pg.click('#pane .sec-hits .sec-row >> nth=0'); pg.wait_for_timeout(450)
+    # i risultati sono raggruppati per libro (Salmi prima di Giovanni): si tocca il versetto di Giovanni
+    pg.click('#pane .sec-hits .sec-row:has(.sec-ref:text-is("Giovanni 1,1"))'); pg.wait_for_timeout(450)
     check(pg.is_visible('#reader') and pg.is_hidden('#pane'), 'il tocco apre il lettore')
     eq(ref(pg), 'Giovanni 1', 'al passo giusto')
     check(pg.evaluate('!!document.querySelector(".chap .v.flash")'), 'versetto evidenziato dopo il salto')
@@ -129,11 +130,10 @@ def test_v2_cerca_accenti_e_maiuscole(env, dev):
 def test_v2_cerca_filtri_avanzati(env, dev):
     pg = v2(env, dev)
     pg.click('#tabs [data-sec="cerca"]'); pg.wait_for_selector('#pane .sec-filter')
-    pg.click('#pane .sec-filter'); pg.wait_for_selector('.panel .sec-select', timeout=5000)
+    pg.click('#pane .sec-filter'); pg.wait_for_selector('.panel .row.sw', timeout=5000)
     eq(pg.inner_text('#sheet .sheet-head h2'), 'Filtri', 'foglio dei filtri')
-    check(pg.evaluate('document.querySelectorAll(".panel .seg button").length') >= 3, 'filtro Antico/Nuovo')
     check(pg.evaluate('!!document.querySelector(".panel .row.sw")'), 'interruttore «Anche nelle mie meditazioni»')
-    pg.click('.panel .seg button:has-text("Nuovo")'); pg.click('.panel button:has-text("Applica")'); pg.wait_for_timeout(250)
+    pg.click('.panel .row.sw'); pg.click('.panel button:has-text("Applica")'); pg.wait_for_timeout(250)
     check(pg.evaluate('document.querySelector("#pane .sec-filter").classList.contains("on")'), 'con un filtro attivo il segno si accende')
 
 

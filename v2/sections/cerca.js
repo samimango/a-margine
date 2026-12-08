@@ -1,6 +1,9 @@
 /* Sezione Cerca. Campo in alto; riconosce i riferimenti («Rm 8,28» → «Vai a Romani 8,28»);
    cerca parole e frasi in tre posti: testo dei capitoli in cache e importati (locale), servizio Google
    (wordSearch, come la vecchia app: serve il collegamento) e, se attivato nei filtri, le meditazioni.
+   Sotto il campo: pillole «Tutta la Bibbia», «Antico Testamento», «Nuovo Testamento», «Libro…». Il servizio
+   non filtra per libro né per testamento: il filtro si applica anche ai risultati online ricevuti.
+   I risultati della Bibbia sono raggruppati per libro, in ordine biblico; ogni gruppo si comprime al tocco.
    Tocco su un risultato → lettore al versetto, evidenziato. Stato vuoto con due righe di spiegazione. */
 import * as api from '../core/api.js';
 import * as chapters from '../core/chapters.js';
@@ -43,6 +46,27 @@ export function snippetOf(text, term, width = 150) {
   return out.length ? out : [body];
 }
 
+/* Ambito: testamento ('all' | 'ot' | 'nt') e libro (-1 = nessuno). Il libro prevale sul testamento. */
+export function inScopeOf(b, scope) {
+  if (scope.book >= 0) return b === scope.book;
+  if (scope.testament === 'ot') return b < 39;
+  if (scope.testament === 'nt') return b >= 39;
+  return true;
+}
+
+/* Risultati raggruppati per libro, in ordine biblico; dentro il gruppo per capitolo e versetto.
+   Ogni voce ha b (libro), c (capitolo), v (versetto). Il gruppo porta il nome del libro e le sue voci. */
+export function groupByBook(list) {
+  const byBook = new Map();
+  for (const x of list) {
+    if (!byBook.has(x.b)) byBook.set(x.b, []);
+    byBook.get(x.b).push(x);
+  }
+  return [...byBook.keys()].sort((a, b) => a - b).map(b => ({
+    b, name: names[b], items: byBook.get(b).slice().sort((x, y) => x.c - y.c || x.v - y.v),
+  }));
+}
+
 const idParts = id => id.split('.').map(Number);
 
 /* Tutti i versetti disponibili localmente: capitoli in cache, testo importato, di prova */
@@ -61,12 +85,16 @@ async function localVerses() {
 export function mount(el, ctx) {
   el.replaceChildren();
   el.classList.add('sec', 'sec-cerca');
-  const st = {tab: 'bible', testament: 'all', book: -1, notes: false, run: 0, term: '', start: 1, recent: false};
+  const st = {tab: 'bible', testament: 'all', book: -1, notes: false, run: 0, term: '', start: 1, recent: false,
+    seen: null, collapsed: new Set(), localCount: 0, noteCount: 0, total: 0};
+  const inScope = b => inScopeOf(b, st);
+  let items = [];   // risultati della Bibbia per la ricerca in corso: {b, c, v, ref, text, tap}
 
   const input = h('input', {class: 'sec-input', type: 'search', placeholder: 'Parola, frase o riferimento', 'aria-label': 'Cerca nella Bibbia', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'search', name: 'cerca-testo', 'data-form-type': 'other', 'data-lpignore': 'true', 'data-1p-ignore': ''});
   const filterBtn = h('button', {class: 'sec-filter', type: 'button', 'aria-label': 'Filtri avanzati'});
   filterBtn.innerHTML = '<svg class="svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
   const form = h('form', {class: 'sec-search', role: 'search'}, h('span', {class: 'sec-lens', 'aria-hidden': 'true'}), input, filterBtn);
+  const pills = h('div', {class: 'sec-scope', role: 'group', 'aria-label': 'Ambito della ricerca'});
   const jump = h('div', {class: 'sec-jump'});
   const status = h('p', {class: 'sec-status', role: 'status'});
   const hits = h('div', {class: 'sec-hits'});
@@ -74,15 +102,30 @@ export function mount(el, ctx) {
   const help = h('div', {class: 'sec-help'});
   const recentBox = h('div', {class: 'sec-recent'});
   const scope = h('div', {class: 'segwrap'});
-  const body = h('div', {class: 'sec-col'}, h('h1', {class: 'sec-title', text: 'Cerca'}), form, jump, scope, status, hits, more, help, recentBox);
+  const body = h('div', {class: 'sec-col'}, h('h1', {class: 'sec-title', text: 'Cerca'}), form, pills, jump, scope, status, hits, more, help, recentBox);
   el.append(body);
   let timer = 0;
 
   function drawScope() {
     scope.replaceChildren(segmented([['bible', 'Bibbia'], ['notes', 'Le mie note']], st.tab, v => {
       st.tab = v; st.run++; hits.replaceChildren(); status.textContent = ''; more.hidden = true;
-      drawScope(); if (input.value.trim()) run(); else renderEmpty();
+      drawScope(); drawPills(); if (input.value.trim()) run(); else renderEmpty();
     }, 'Dove cercare'));
+  }
+
+  /* Pillole sotto il campo: una sola attiva. «Libro…» apre il foglio con l'elenco dei libri */
+  function drawPills() {
+    const pill = (text, on, onTap) => h('button', {class: 'chip chip-text sec-pill' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on), text, on: {click: onTap}});
+    const setScope = (testament, book) => {
+      st.testament = testament; st.book = book;
+      drawPills();
+      if (input.value.trim()) run();
+    };
+    pills.replaceChildren(
+      pill('Tutta la Bibbia', st.testament === 'all' && st.book < 0, () => setScope('all', -1)),
+      pill('Antico Testamento', st.testament === 'ot' && st.book < 0, () => setScope('ot', -1)),
+      pill('Nuovo Testamento', st.testament === 'nt' && st.book < 0, () => setScope('nt', -1)),
+      pill(st.book >= 0 ? names[st.book] : 'Libro…', st.book >= 0, () => openBookSheet()));
   }
 
   function renderEmpty() {
@@ -115,11 +158,33 @@ export function mount(el, ctx) {
     return r;
   }
 
-  function inScope(b) {
-    if (st.book >= 0) return b === st.book;
-    if (st.testament === 'ot') return b < 39;
-    if (st.testament === 'nt') return b >= 39;
-    return true;
+  /* Risultati della Bibbia raggruppati per libro; ogni gruppo si comprime e si espande al tocco */
+  function paintHits() {
+    hits.replaceChildren();
+    for (const g of groupByBook(items)) {
+      const open = !st.collapsed.has(g.b);
+      const head = h('button', {class: 'sec-gh', type: 'button', 'aria-expanded': String(open)},
+        h('span', {class: 'sec-gh-t', text: g.name + ' · ' + g.items.length}),
+        h('span', {class: 'chev', 'aria-hidden': 'true'}));
+      head.addEventListener('click', () => {
+        if (st.collapsed.has(g.b)) st.collapsed.delete(g.b); else st.collapsed.add(g.b);
+        paintHits();
+      });
+      const box = h('div', {class: 'sec-grp'}, head);
+      if (open) for (const x of g.items) box.append(resultRow(x.ref, snippetOf(x.text, st.term), x.tap));
+      hits.append(box);
+    }
+  }
+
+  function localNotes(term) {
+    const re = termRegex(term);
+    return notes.noteIds().filter(id => {
+      if (id.startsWith('free.')) return false;
+      const [b] = idParts(id);
+      if (!inScope(b)) return false;
+      re.lastIndex = 0;
+      return re.test(notes.record(id).note || '');
+    });
   }
 
   async function localBible(term) {
@@ -136,22 +201,11 @@ export function mount(el, ctx) {
     return found.slice(0, offline.isComplete() ? 1000 : MAX_LOCAL);
   }
 
-  function localNotes(term) {
-    const re = termRegex(term);
-    return notes.noteIds().filter(id => {
-      if (id.startsWith('free.')) return false;
-      const [b] = idParts(id);
-      if (!inScope(b)) return false;
-      re.lastIndex = 0;
-      return re.test(notes.record(id).note || '');
-    });
-  }
-
   async function run(append = false) {
     const term = append ? st.term : input.value.trim();
     if (!term) { status.textContent = ''; hits.replaceChildren(); more.hidden = true; renderEmpty(); return; }
     const token = ++st.run;
-    if (!append) { st.term = term; st.start = 1; hits.replaceChildren(); notes.rememberSearch(term); }
+    if (!append) { st.term = term; st.start = 1; items = []; st.collapsed = new Set(); hits.replaceChildren(); notes.rememberSearch(term); }
     help.replaceChildren(); recentBox.replaceChildren();
     more.hidden = true;
     if (st.tab === 'notes') {
@@ -168,23 +222,25 @@ export function mount(el, ctx) {
     if (!append) {
       const local = await localBible(term);
       if (token !== st.run) return;
-      const seen = new Set();
+      st.seen = new Set();
+      items = [];
       for (const x of local) {
-        seen.add(x.b + '.' + x.c + '.' + x.v);
-        hits.append(resultRow(fmtRef({book: x.b, ch: x.c, v1: x.v}), snippetOf(x.text, term), () => ctx.openRef(x.b, x.c, x.v)));
+        st.seen.add(x.b + '.' + x.c + '.' + x.v);
+        items.push({b: x.b, c: x.c, v: x.v, ref: fmtRef({book: x.b, ch: x.c, v1: x.v}), text: x.text, tap: () => ctx.openRef(x.b, x.c, x.v)});
       }
-      st.seen = seen;
       st.localCount = local.length;
-    }
-    let extra = '';
-    if (st.notes) {
-      const ids = localNotes(term);
-      for (const id of ids) {
-        const [b, c, v] = idParts(id);
-        hits.append(resultRow(notes.ref(id) + ' · meditazione', snippetOf(notes.record(id).note, term), () => ctx.openRef(b, c, v)));
+      st.noteCount = 0;
+      if (st.notes) {
+        const ids = localNotes(term);
+        for (const id of ids) {
+          const [b, c, v] = idParts(id);
+          items.push({b, c, v, ref: notes.ref(id) + ' · meditazione', text: notes.record(id).note, tap: () => ctx.openRef(b, c, v)});
+        }
+        st.noteCount = ids.length;
       }
-      extra = ids.length ? ' · ' + ids.length + ' nelle meditazioni' : '';
+      paintHits();
     }
+    const extra = st.noteCount ? ' · ' + st.noteCount + ' nelle meditazioni' : '';
     const localLine = (st.localCount ? st.localCount + ' versetti sul dispositivo' : 'Nessun versetto sul dispositivo') + extra;
     if (offline.isComplete()) {
       status.textContent = localLine + ' · cercato in tutta la Bibbia, senza Google.';
@@ -201,7 +257,8 @@ export function mount(el, ctx) {
     }
   }
 
-  /* Ricerca nel testo completo tramite il servizio (wordSearch, come la vecchia app) */
+  /* Ricerca nel testo completo tramite il servizio (wordSearch, come la vecchia app).
+     Il servizio non accetta libro né testamento: il filtro si applica ai risultati ricevuti. */
   async function onlineBible(term, token, append) {
     const html = await api.call('wordSearch', {term, start: st.start});
     if (token !== st.run) return;
@@ -213,15 +270,43 @@ export function mount(el, ctx) {
       const reference = hd.textContent.trim(), snippet = hd.nextElementSibling?.textContent || '';
       const m = reference.match(/^(.+?)\s+(?:(\d+):)?(\d+)$/);
       const book = m ? names.findIndex(n => norm(n) === norm(m[1])) : -1;
-      if (book < 0) continue;
+      if (book < 0 || !inScope(book)) continue;
       const ch = Number(m[2] || 1), v = Number(m[3]);
-      if (st.seen?.has(book + '.' + ch + '.' + v)) continue;          // già tra i versetti del dispositivo
-      hits.append(resultRow(reference, snippetOf(snippet, term), () => ctx.openRef(book, ch, v)));
+      const key = book + '.' + ch + '.' + v;
+      if (st.seen?.has(key)) continue;          // già tra i versetti del dispositivo o già mostrato
+      st.seen?.add(key);
+      items.push({b: book, c: ch, v, ref: reference, text: snippet, tap: () => ctx.openRef(book, ch, v)});
     }
+    paintHits();
     st.start += headings.length;
     st.total = total;
     status.textContent = (st.localCount ? st.localCount + ' sul dispositivo · ' : '') + (total ? total + ' nella Bibbia' : 'nessun versetto in più nella Bibbia');
     more.hidden = !headings.length || (total ? st.start > total : headings.length < 20);
+  }
+
+  /* Foglio «Libro…»: i 66 libri in ordine biblico, con i due testamenti */
+  function openBookSheet() {
+    openSheet({title: 'Libro', dir: 'bottom tall', build: ({body}) => {
+      const pick = b => () => {
+        st.book = b;
+        if (b >= 0) st.testament = 'all';
+        closeSheet(true);
+        drawPills();
+        if (input.value.trim()) run();
+      };
+      const row = (b, text) => {
+        const r = h('button', {class: 'row' + (st.book === b ? ' on' : ''), type: 'button', 'aria-pressed': String(st.book === b), on: {click: pick(b)}});
+        r.append(h('span', {class: 'grow', text}));
+        return r;
+      };
+      const list = h('div', {class: 'sec-books'}, row(-1, 'Tutti i libri'));
+      names.forEach((n, i) => {
+        if (i === 0) list.append(h('p', {class: 'pk-sep', text: 'Antico Testamento'}));
+        if (i === 39) list.append(h('p', {class: 'pk-sep', text: 'Nuovo Testamento'}));
+        list.append(row(i, n));
+      });
+      body.append(list);
+    }});
   }
 
   function submit() { clearTimeout(timer); run(); }
@@ -235,25 +320,19 @@ export function mount(el, ctx) {
   more.addEventListener('click', () => run(true));
   filterBtn.addEventListener('click', () => openFilters());
 
+  /* Foglio «Filtri»: l'interruttore per includere le meditazioni (testamento e libro sono nelle pillole) */
   function openFilters() {
     openSheet({title: 'Filtri', build: ({body}) => {
-      const grp = (label, control) => { const g = h('div', {class: 'grp'}, h('p', {class: 'grp-l', text: label}), control); body.append(g); };
-      grp('Testamento', segmented([['all', 'Tutti'], ['ot', 'Antico'], ['nt', 'Nuovo']], st.testament, v => { st.testament = v; if (v !== 'all') { /* il libro scelto resta valido solo nel suo testamento */ } }, 'Testamento'));
-      const sel = h('select', {class: 'sec-select', 'aria-label': 'Libro'});
-      sel.append(h('option', {value: '-1', text: 'Tutti i libri'}));
-      names.forEach((n, i) => sel.append(h('option', {value: String(i), text: n})));
-      sel.value = String(st.book);
-      sel.addEventListener('change', () => { st.book = Number(sel.value); });
-      grp('Libro', sel);
       const sw = h('button', {class: 'row sw', type: 'button', role: 'switch', 'aria-checked': String(st.notes)});
       sw.append(h('span', {class: 'grow', text: 'Anche nelle mie meditazioni'}), h('span', {class: 'knob'}));
       sw.addEventListener('click', () => { st.notes = !st.notes; sw.setAttribute('aria-checked', String(st.notes)); });
       body.append(h('div', {class: 'grp'}, sw));
-      body.append(h('button', {class: 'pill solid sec-apply', type: 'button', text: 'Applica', on: {click: () => { closeSheet(true); filterBtn.classList.toggle('on', st.book >= 0 || st.testament !== 'all' || st.notes); if (input.value.trim()) run(); }}}));
+      body.append(h('button', {class: 'pill solid sec-apply', type: 'button', text: 'Applica', on: {click: () => { closeSheet(true); filterBtn.classList.toggle('on', st.notes); if (input.value.trim()) run(); }}}));
     }});
   }
 
   drawScope();
+  drawPills();
   renderEmpty();
   setTimeout(() => { if (!el.hidden && !input.value) input.focus({preventScroll: true}); }, 0);
   /* se la sezione cambia da fuori, lo stato vuoto resta corretto */
