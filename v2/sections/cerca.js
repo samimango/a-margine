@@ -122,9 +122,9 @@ export function mount(el, ctx) {
       if (input.value.trim()) run();
     };
     pills.replaceChildren(
-      pill('Tutta la Bibbia', st.testament === 'all' && st.book < 0, () => setScope('all', -1)),
-      pill('Antico Testamento', st.testament === 'ot' && st.book < 0, () => setScope('ot', -1)),
-      pill('Nuovo Testamento', st.testament === 'nt' && st.book < 0, () => setScope('nt', -1)),
+      pill('Tutta', st.testament === 'all' && st.book < 0, () => setScope('all', -1)),
+      pill('Antico', st.testament === 'ot' && st.book < 0, () => setScope('ot', -1)),
+      pill('Nuovo', st.testament === 'nt' && st.book < 0, () => setScope('nt', -1)),
       pill(st.book >= 0 ? names[st.book] : 'Libro…', st.book >= 0, () => openBookSheet()));
   }
 

@@ -41,7 +41,7 @@ def tap_pill(pg, label):
 def test_v2_cerca_pillole_ambito_predefinito(env, dev):
     pg = v2(env, dev)
     pg.click('#tabs [data-sec="cerca"]'); pg.wait_for_selector('#pane .sec-pill')
-    eq([p[0] for p in pills(pg)], ['Tutta la Bibbia', 'Antico Testamento', 'Nuovo Testamento', 'Libro…'], 'quattro pillole, in quest\'ordine')
+    eq([p[0] for p in pills(pg)], ['Tutta', 'Antico', 'Nuovo', 'Libro…'], 'quattro pillole, in quest\'ordine')
     eq([p[1] for p in pills(pg)], [True, False, False, False], 'all\'inizio è attiva solo «Tutta la Bibbia»')
     eq(pg.evaluate('document.querySelector("#pane .sec-scope").getAttribute("role")'), 'group', 'le pillole formano un gruppo')
 
@@ -50,14 +50,14 @@ def test_v2_cerca_pillole_ambito_predefinito(env, dev):
 def test_v2_cerca_filtro_antico_e_nuovo_testamento(env, dev):
     pg = cerca(env, dev)
     eq(refs(pg), ['Salmi 27:1', 'Giovanni 1:5'], 'tutta la Bibbia: AT e NT')
-    tap_pill(pg, 'Antico Testamento')
+    tap_pill(pg, 'Antico')
     wait_refs(pg, ['Salmi 27:1'])
     eq(pills(pg)[1][1], True, 'pillola Antico Testamento attiva')
     eq(pills(pg)[0][1], False, 'pillola Tutta la Bibbia spenta')
-    tap_pill(pg, 'Nuovo Testamento')
+    tap_pill(pg, 'Nuovo')
     wait_refs(pg, ['Giovanni 1:5'])
     eq(pg.evaluate('document.querySelector("#pane .sec-status").textContent.includes("nella Bibbia")'), True, 'stato aggiornato dopo il filtro')
-    tap_pill(pg, 'Tutta la Bibbia')
+    tap_pill(pg, 'Tutta')
     wait_refs(pg, ['Salmi 27:1', 'Giovanni 1:5'])
     eq(pills(pg)[0][1], True, 'torna Tutta la Bibbia')
 
@@ -88,7 +88,7 @@ def test_v2_cerca_selettore_libro(env, dev):
 @test()
 def test_v2_cerca_libro_e_testamento_il_libro_prevale(env, dev):
     pg = cerca(env, dev)
-    tap_pill(pg, 'Antico Testamento')
+    tap_pill(pg, 'Antico')
     wait_refs(pg, ['Salmi 27:1'])
     tap_pill(pg, 'Libro…')
     pg.wait_for_selector('.panel .sec-books', timeout=5000)
@@ -104,7 +104,7 @@ def test_v2_cerca_raggruppamento_con_conteggi(env, dev):
     eq(heads(pg), [['Salmi · 1', 'true'], ['Giovanni · 1', 'true']], 'gruppi in ordine biblico, con conteggio')
     eq(pg.evaluate('document.querySelectorAll("#pane .sec-grp").length'), 2, 'due gruppi')
     check('nella Bibbia' in pg.inner_text('#pane .sec-status'), 'il conteggio in alto resta')
-    tap_pill(pg, 'Nuovo Testamento')
+    tap_pill(pg, 'Nuovo')
     wait_refs(pg, ['Giovanni 1:5'])
     eq(heads(pg), [['Giovanni · 1', 'true']], 'con il filtro resta solo il gruppo del libro')
 

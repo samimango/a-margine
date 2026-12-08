@@ -1,6 +1,9 @@
 /* Novità dell'ultimo rilascio (la versione stessa si legge dal nome della cache in sw.js: una sola fonte).
    Va aggiornato a ogni pubblicazione insieme a VERSION in sw.js. */
 export const NOTES = [
+  'Google: «Incolla dagli appunti» per collegarti con un solo gesto, «Copia link di collegamento» dal dispositivo già collegato, stato di sincronizzazione sempre in Home.',
+  'Cerca: filtri Antico/Nuovo Testamento e per libro, risultati raggruppati per libro.',
+  'Bibbia offline: riscarica solo i capitoli senza titoli aggiornati, riprende da sola quando torna la rete.',
   'Più fluida: barre senza sfocatura, pannelli e passaggi più rapidi, dissolvenza di uscita più leggera quando il lettore ha molti capitoli.',
   'Accessibilità: versetti selezionabili da tastiera e VoiceOver, focus nei pannelli, scritte attenuate più contrastate, «Riduci movimento» anche nello swipe indietro.',
   'Offline: il worker della vecchia app non cancella più la cache di Bibbia Studio.',
