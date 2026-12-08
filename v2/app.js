@@ -543,6 +543,8 @@ function renderMore() {
   });
 }
 function rowBtn() { const b = document.createElement('button'); b.className = 'row'; return b; }
+/* Freccia di una riga: icona come elemento (icon() restituisce HTML, non nodi) */
+function chevron() { const s = document.createElement('span'); setIcon(s, 'right'); return s; }
 function sub(t, quiet = false) { const p = document.createElement('p'); p.className = 'sub' + (quiet ? ' quiet' : ''); p.textContent = t; return p; }
 
 function copyText() {
@@ -754,21 +756,26 @@ function openAa() {
     const row = rowBtn(); row.classList.add('sw');
     const rn = document.createElement('span'); rn.className = 'grow'; rn.textContent = 'Account Google';
     const rv = document.createElement('span'); rv.className = 'dim'; rv.textContent = api.isConfigured() ? 'Collegato' : 'Non collegato';
-    row.append(rn, rv, icon('right'));
+    row.append(rn, rv, chevron());
     row.addEventListener('click', openConnect);
+    /* collegato: il link #setup=… da portare sugli altri dispositivi (copiato negli appunti, la chiave non si mostra) */
+    const cpRow = rowBtn(); cpRow.classList.add('sw');
+    const cpName = document.createElement('span'); cpName.className = 'grow'; cpName.textContent = 'Copia link di collegamento';
+    cpRow.append(cpName, chevron());
+    cpRow.addEventListener('click', copySetupLink);
     const offRow = rowBtn(); offRow.classList.add('sw');
     const offName = document.createElement('span'); offName.className = 'grow'; offName.textContent = 'Bibbia offline';
     const offVal = document.createElement('span'); offVal.className = 'dim';
-    offRow.append(offName, offVal, icon('right'));
+    offRow.append(offName, offVal, chevron());
     offline.bindStatus(offVal);
     offRow.addEventListener('click', () => offline.openSheet(openSheet));
     const verRow = rowBtn(); verRow.classList.add('sw');
     const verName = document.createElement('span'); verName.className = 'grow'; verName.textContent = 'Versione e novità';
     const verVal = document.createElement('span'); verVal.className = 'dim'; verVal.textContent = '…';
-    verRow.append(verName, verVal, icon('right'));
+    verRow.append(verName, verVal, chevron());
     appVersion().then(v => { verVal.textContent = v || 'sconosciuta'; });
     verRow.addEventListener('click', () => showNews());
-    acc.append(al, row, offRow, verRow, liveStatus(document.createElement('p')));
+    acc.append(al, row, ...(api.config() ? [cpRow] : []), offRow, verRow, liveStatus(document.createElement('p')));
     body.append(acc);
     const credit = document.createElement('p'); credit.className = 'credits';
     credit.textContent = 'Testo: Riveduta 2020 © ADI-Media, da LaParola.net. Riferimenti: OpenBible.info (CC BY 4.0). Luoghi: OpenBible.info, Bible Geocoding Data.';
@@ -1176,6 +1183,35 @@ const cleanUrl = v => { let u = String(v || '').replace(/[\s"'«»“”]/g, '')
   u = u.replace(/\/macros\/u\/\d+\/s\//, '/macros/s/').replace(/(\/(exec|dev))[?#].*$/, '$1');
   return u; };
 const cfgFromLink = text => { const i = text.indexOf('setup='); return i < 0 ? null : api.parseSetup(text.slice(i)); };
+/* Un solo campo: il link intero «…#setup=indirizzo|chiave», oppure indirizzo e chiave (anche su righe diverse).
+   Restituisce {url, key} oppure {error} con il motivo in italiano. */
+function cfgFromText(raw) {
+  const text = String(raw || '').trim();
+  if (text.includes('setup=')) {
+    return cfgFromLink(text) || {error: 'Il link non sembra valido: deve contenere «#setup=» seguito dall’indirizzo e dalla chiave.'};
+  }
+  const m = /https:\/\/script\.google\.com\/[^\s|]+/.exec(text);
+  if (!m) return {error: 'Il link non sembra valido: incolla il link di collegamento completo, oppure indirizzo e chiave.'};
+  const cfg = {url: cleanUrl(m[0]), key: cleanKey(text.replace(m[0], '').replace(/^[\s|,;:]+/, ''))};
+  if (!api.validUrl(cfg.url)) return {error: 'L’indirizzo non sembra quello di un Web App di Google (deve finire con /exec).'};
+  if (!cfg.key) return {error: 'Manca la chiave: incolla il link completo, oppure anche la chiave.'};
+  if (!api.validKey(cfg.key)) return {error: 'La chiave non sembra valida: copiala per intero, quella scritta nei log di Apps Script.'};
+  return cfg;
+}
+/* Un link completo (con «#setup=» valido) si collega subito, senza altri passaggi */
+const readyLink = text => /setup=/.test(text) && Boolean(cfgFromLink(text));
+/* «Copia link di collegamento» (Aa › Account): il link #setup=… con indirizzo e chiave già salvati, negli appunti.
+   La chiave non compare sullo schermo: solo il toast con l’avviso. */
+async function copySetupLink() {
+  const link = api.setupLink();
+  if (!link) { toast('Prima collega Google: non c’è ancora nulla da copiare.'); return; }
+  try {
+    await navigator.clipboard.writeText(link);
+    toast('Link copiato. Non condividerlo: dà accesso alle tue note.', 4500);
+  } catch {
+    toast('Non riesco a copiare il link su questo dispositivo.', 4000);
+  }
+}
 /* Dopo il collegamento: sincronizzazione completa e ricarica del capitolo (ora dal servizio) */
 async function afterConnect() {
   await sync.synchronize();
@@ -1213,13 +1249,17 @@ function openConnect() {
     btn.type = 'submit'; btn.className = 'pill solid'; btn.textContent = 'Collega';
     const msg = document.createElement('p'); msg.className = 'hint'; msg.setAttribute('role', 'status');
     const or = document.createElement('p'); or.className = 'or'; or.textContent = 'oppure indirizzo e chiave';
-    form.append(fld('Link di collegamento', link), or, fld('Indirizzo del Web App', url), fld('Chiave', key), btn, msg);
-    form.addEventListener('submit', async e => {
-      e.preventDefault();
+    const paste = document.createElement('button');
+    paste.type = 'button'; paste.className = 'pill'; paste.textContent = 'Incolla dagli appunti';
+    const help = document.createElement('p'); help.className = 'hint';
+    help.textContent = 'Copia il link di collegamento dal dispositivo già collegato (Aa › Account › Copia link di collegamento), invialo a te stesso e incollalo qui.';
+    body.append(help);
+    /* un link intero incollato (campo o «Incolla dagli appunti») si collega da solo */
+    const submitFrom = async () => {
       let cfg;
       if (link.value.trim()) {
-        cfg = cfgFromLink(link.value.trim());
-        if (!cfg) { msg.textContent = 'Il link non sembra valido: deve contenere «#setup=» seguito dall’indirizzo e dalla chiave.'; return; }
+        cfg = cfgFromText(link.value);
+        if (cfg.error) { msg.textContent = cfg.error; return; }
       } else if (url.value.trim() || key.value.trim()) cfg = {url: cleanUrl(url.value), key: cleanKey(key.value)};
       else { msg.textContent = 'Incolla il link di collegamento oppure indirizzo e chiave.'; return; }
       msg.textContent = 'Controllo il collegamento…';
@@ -1232,7 +1272,22 @@ function openConnect() {
       btn.disabled = false;
       close(); toast('Collegato a Google');
       await afterConnect();
+    };
+    form.append(fld('Link di collegamento', link), paste, or, fld('Indirizzo del Web App', url), fld('Chiave', key), btn, msg);
+    form.addEventListener('submit', e => { e.preventDefault(); submitFrom(); });
+    /* incolla dagli appunti: legge il link, lo mette nel campo e, se è completo, collega subito */
+    paste.addEventListener('click', async () => {
+      let text = '';
+      try { text = await navigator.clipboard.readText(); }
+      catch { msg.textContent = 'Non posso leggere gli appunti: tocca il campo del link e incollalo.'; return; }
+      text = String(text || '').trim();
+      if (!text) { msg.textContent = 'Negli appunti non c’è nulla: copia prima il link di collegamento.'; return; }
+      link.value = text;
+      if (readyLink(text)) { form.requestSubmit(); return; }
+      msg.textContent = 'Link incollato: tocca Collega.';
     });
+    /* incollato direttamente nel campo: se è un link completo si collega senza altri passaggi */
+    link.addEventListener('paste', () => setTimeout(() => { if (readyLink(link.value.trim())) form.requestSubmit(); }, 0));
     body.append(form);
   }});
 }
