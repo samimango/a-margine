@@ -75,7 +75,7 @@ def test_v2_colore_meditazione_segnalibro_e_vecchia_app(env, dev):
     tap_verse(pg, 1); tap_verse(pg, 2)
     eq(selected(pg), [1, 2], 'due versetti selezionati')
     check(pg.is_visible('#actions'), 'barra azioni visibile')
-    pg.click('#dots .dot.k1')                                  # colore 2 («Blu»)
+    pg.click('#act-hl'); pg.click('#dots .dot.k1')            # Evidenzia mostra i colori; colore 2 («Blu»)
     pg.wait_for_timeout(150)
     eq(lsj(pg, 'margine.nota.42.1.1', {}).get('color'), 1, 'colore salvato con la chiave della vecchia app')
     eq(lsj(pg, 'margine.nota.42.1.2', {}).get('color'), 1, 'colore del secondo versetto')
@@ -88,7 +88,7 @@ def test_v2_colore_meditazione_segnalibro_e_vecchia_app(env, dev):
     check(len(med) == 1, 'meditazione salvata con la chiave di sempre: ' + str(med))
     eq(lsj(pg, med[0]).get('note'), 'Meditazione scritta dalla v2', 'testo della meditazione')
     # segnalibro su due versetti
-    pg.click('#act-bm'); pg.wait_for_timeout(120)
+    pg.click('#act-altro'); pg.click('#act-more #act-bm'); pg.wait_for_timeout(120)   # segnalibro dal pannello «Altro»
     bm = lsj(pg, 'margine.bm', [])
     check(any(m[:3] == [42, 1, 1] for m in bm) and any(m[:3] == [42, 1, 2] for m in bm), 'segnalibri salvati: ' + str(bm))
     shot(pg, 'v2-azioni')

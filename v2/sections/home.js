@@ -65,11 +65,12 @@ function syncRow(ctx) {
   return liveStatus(el, homeLine);
 }
 
-/* ---------- Riprendi la lettura ---------- */
+/* ---------- Riprendi la lettura: capitolo e versetto dell'ultima posizione (margine.pos), un tocco apre il lettore lì ---------- */
 function resume(ctx) {
   const [b, c, v] = notes.pos();
-  const card = h('button', {class: 'hm-resume', type: 'button', 'aria-label': 'Riprendi da ' + names[b] + ' ' + c, on: {click: () => ctx.openRef(b, c, v)}});
-  const title = h('span', {class: 'hm-resume-t', text: names[b] + ' ' + c});
+  const ref = names[b] + ' ' + c + ',' + v;
+  const card = h('button', {class: 'hm-resume', type: 'button', 'aria-label': 'Riprendi da ' + ref, on: {click: () => ctx.openRef(b, c, v)}});
+  const title = h('span', {class: 'hm-resume-t', text: ref});
   const verse = h('span', {class: 'hm-resume-v'});
   const readSoFar = Object.keys(notes.readMap()).filter(k => k.startsWith(b + '.')).length;
   const pct = Math.min(100, Math.round(readSoFar / counts[b] * 100));
@@ -78,10 +79,8 @@ function resume(ctx) {
   const count = h('span', {class: 'hm-resume-s', text: readSoFar + ' di ' + counts[b] + ' capitoli letti'});
   card.append(title, verse, bar, count);
   chapters.cached(b, c).then(m => {
-    if (!m) return;
-    const first = Object.entries(m).filter(([id]) => id.startsWith(b + '.' + c + '.'))
-      .sort(([x], [y]) => Number(x.split('.')[2]) - Number(y.split('.')[2]))[0];
-    if (first && first[1]) verse.textContent = first[1].length > 120 ? first[1].slice(0, 120) + '…' : first[1];
+    const t = m && m[b + '.' + c + '.' + v];          // il versetto di quella posizione
+    if (t) verse.textContent = t.length > 120 ? t.slice(0, 120) + '…' : t;
   }).catch(() => {});
   return card;
 }

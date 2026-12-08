@@ -391,7 +391,7 @@ def qa_16_chiave_sbagliata_poi_corretta(env, dev):
 def qa_17_cambio_aspetto_e_traduzione_non_toccano_dati(env, dev):
     parent, A, B = pair(env, dev)
     pa = v2(env, dev, srv=A)
-    med_ui(pa, 17, 'Dato da proteggere'); tap(pa, 18); pa.click('#act-bm'); pa.wait_for_timeout(120); vsync(pa, 500)
+    med_ui(pa, 17, 'Dato da proteggere'); tap(pa, 18); pa.click('#act-altro'); pa.click('#act-more #act-bm'); pa.wait_for_timeout(120); vsync(pa, 500)
     prefixes = ('margine.nota.', 'margine.bm', 'margine.labels', 'margine.pending', 'margine.snapshot')
     snap = lambda: {k: ls(pa, k) for k in pa.evaluate('Object.keys(localStorage)') if k.startswith(prefixes)}
     before = snap()

@@ -17,6 +17,8 @@ export const ICONS = {
   search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6L20 20"/>',
   notebook: '<rect x="5.5" y="3.5" width="13" height="17" rx="2"/><path d="M9 8.5h6M9 12h6M9 15.5h4"/>',
   studio: '<path d="M12 4.5l8 4-8 4-8-4z"/><path d="M4 12.5l8 4 8-4"/><path d="M4 16.5l8 4 8-4"/>',
+  hl: '<circle cx="12" cy="12" r="6.5" fill="currentColor" fill-opacity=".28"/><circle cx="12" cy="12" r="6.5"/>',
+  more: '<circle cx="6.5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="17.5" cy="12" r="1.4" fill="currentColor"/>',
 };
 export const icon = (name, size = 18) => `<svg class="svg" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 /* Inserisce un'icona in un elemento senza innerHTML con testo utente (l'SVG è una costante interna) */

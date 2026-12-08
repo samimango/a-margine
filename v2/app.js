@@ -30,6 +30,7 @@ const MARGINS = [[14, 'Stretti'], [22, 'Normali'], [32, 'Ampi']];
 const MODES = [['lettura', 'Lettura'], ['rif', 'Riferimenti'], ['studio', 'Studio']];
 const THEMES = [['light', 'Chiaro'], ['paper', 'Seppia'], ['dark', 'Scuro']];
 const TOP_PAD = 60;                     // spazio sotto la barra alta quando un versetto va in vista
+const K_LAST = 'margine.v2.last', RESUME_MS = 20 * 60 * 1000;   // ultima lettura (ms) e finestra entro cui all'avvio si riapre il lettore
 
 /* ---------- Stato ---------- */
 const S = {b: 42, c: 1, v: 1};
@@ -41,7 +42,7 @@ const verseTextOf = (b, c, n) => textFor(tr.primary(), b, c, n);
 let navSeq = 0, tail = null, lastY = 0, barsOff = false, expanded = false, returnTo = null, posTimer = 0, trackRaf = 0;
 let pendingV = 0;                       // versetto da raggiungere quando il lettore torna visibile
 let sec = 'bibbia', readerY = 0;          // sezione visibile e posizione della lettura quando si è in un'altra sezione
-let sel = new Set(), selKey = null, moreObs = null;
+let sel = new Set(), selKey = null, moreObs = null, hlOpen = false, userGesture = false;
 const readSections = new Set();
 const secY = {};                        // posizione di scorrimento di ogni sezione quando la si lascia
 
@@ -286,7 +287,7 @@ async function mount(b, c, token, append) {
 }
 
 /* ---------- Navigazione ---------- */
-async function go(b, c, v = 1, {keepReturn = false} = {}) {
+async function go(b, c, v = 1, {keepReturn = false, restore = false} = {}) {
   const token = ++navSeq;
   S.b = b; S.c = c; S.v = v;
   if (!keepReturn) hideBack();
@@ -294,11 +295,12 @@ async function go(b, c, v = 1, {keepReturn = false} = {}) {
   const ok = await mount(b, c, token, false);
   if (token !== navSeq) return;
   if (ok) { notes.addRecent(b, c); remember(b, c); notes.markDay(); }
+  if (ok && !restore && sec === 'bibbia') markRead();     // riaprire il lettore all'avvio non conta come lettura
   observeMore();
   updateRef();
   const target = v > 1 ? $('text').querySelector(`.v[data-n="${v}"]`) : null;
   pendingV = sec === 'bibbia' ? 0 : v > 1 ? v : 0;
-  if (target && sec === 'bibbia') target.scrollIntoView({block: 'start'});
+  if (target && sec === 'bibbia') window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY - TOP_PAD);   // il versetto sotto la barra alta, non dietro
   else if (sec === 'bibbia') window.scrollTo(0, 0);
   lastY = window.scrollY;
   savePos();
@@ -328,6 +330,12 @@ async function turn(d) {
 }
 
 function updateRef() { $('ref-txt').textContent = names[S.b] + ' ' + S.c; }
+/* Ultima lettura (ms): si aggiorna solo con una lettura vera (tocco o scorrimento dell'utente), non all'avvio */
+function markRead() { store.set(K_LAST, String(Date.now())); }
+function recentlyRead() {
+  const t = Number(store.get(K_LAST)), now = Date.now();
+  return Number.isFinite(t) && t > 0 && now >= t && now - t < RESUME_MS;
+}
 function remember(b, c) {
   const list = store.getJson(K_HIST, [], 'array').filter(x => Array.isArray(x) && names[x[0]] && x[1] > 0 && !(x[0] === b && x[1] === c));
   store.setJson(K_HIST, [[b, c], ...list].slice(0, 10));
@@ -359,7 +367,7 @@ function trackScroll() {
     const v = topVerse();
     if (v && sec && !sec.classList.contains('chap-missing')) S.v = Number(v.dataset.n);
     clearTimeout(posTimer);
-    posTimer = setTimeout(savePos, 350);
+    posTimer = setTimeout(() => { savePos(); if (userGesture && sec === 'bibbia') markRead(); }, 350);
     if (cont()) maybeMore();
   });
 }
@@ -417,7 +425,7 @@ const selArr = () => [...sel].sort((x, y) => x - y);
 const selBook = () => selKey ? selKey.split('.').map(Number) : null;
 function clearSel() {
   if (!sel.size && !selKey) return;
-  sel = new Set(); selKey = null; expanded = false;
+  sel = new Set(); selKey = null; expanded = false; hlOpen = false;
   repaint(); renderActions();
 }
 function tapVerse(span) {
@@ -427,7 +435,19 @@ function tapVerse(span) {
   if (selKey !== key) { sel = new Set(); selKey = key; }
   if (sel.has(n)) sel.delete(n); else sel.add(n);
   if (!sel.size) selKey = null;
-  repaint(); renderActions();
+  repaint(); renderActions(); keepSelVisible();
+}
+/* Il versetto selezionato non sta sotto la barra azioni: se ci finisce, il testo scorre in su (mai oltre la cima) */
+function keepSelVisible() {
+  const bar = $('actions');
+  if (!sel.size || bar.hidden || sec !== 'bibbia') return;
+  const spans = [...$('text').querySelectorAll('.chap:not(.chap-missing) .v.sel')];
+  if (!spans.length) return;
+  const limit = innerHeight - bar.offsetHeight - 12;      // offsetHeight non risente dell'animazione di comparsa
+  const low = Math.max(...spans.map(x => x.getBoundingClientRect().bottom));
+  const high = Math.min(...spans.map(x => x.getBoundingClientRect().top));
+  const d = Math.min(low - limit, high - TOP_PAD);
+  if (d > 0) window.scrollBy(0, d);
 }
 /* Ridisegna colore, selezione e segni di meditazione di tutti i capitoli montati */
 function repaint() {
@@ -464,32 +484,47 @@ function renderActions() {
   const on = sel.size > 0;
   $('actions').hidden = !on;
   document.body.classList.toggle('sel-on', on);
-  if (!on) { $('act-more').hidden = true; $('actions').classList.remove('open'); return; }
-  const b = selBook();
+  if (!on) { $('act-more').hidden = true; $('actions').classList.remove('open'); $('act-altro').setAttribute('aria-expanded', 'false'); return; }
   [...$('dots').children].forEach((d, i) => {
     const active = allHave(r => r.color === i);
     d.classList.toggle('on', Boolean(active));
     d.setAttribute('aria-pressed', String(Boolean(active)));
   });
-  const first = selArr()[0];
-  const bm = notes.isBm(b[0], b[1], first);
-  setIcon($('act-bm').querySelector('.ico'), bm ? 'bmOn' : 'bm');
-  $('act-bm').classList.toggle('on', bm);
+  $('dots').hidden = !hlOpen;
+  $('act-hl').setAttribute('aria-expanded', String(hlOpen));
+  $('act-hl').classList.toggle('on', selArr().some(n => notes.record(idOf(selBook()[0], selBook()[1], n)).color != null));
   if (expanded) renderMore();
   if (!expanded) $('act-more').hidden = true;
 }
+/* «Evidenzia» mostra o nasconde la riga dei colori (sopra la riga fissa) */
+function toggleHl(force) { hlOpen = force ?? !hlOpen; renderActions(); keepSelVisible(); }
 function toggleExpand(force) {
   expanded = force ?? !expanded;
   $('actions').classList.toggle('open', expanded);
   $('act-more').hidden = !expanded;
   if (expanded) renderMore();
   $('act-grab').setAttribute('aria-expanded', String(expanded));
+  $('act-grab').setAttribute('aria-label', expanded ? 'Chiudi' : 'Espandi');
+  $('act-altro').setAttribute('aria-expanded', String(expanded));
+  keepSelVisible();
 }
 function renderMore() {
   const box = $('act-more');
   box.replaceChildren();
   const b = selBook(); if (!b) return;
   const [bk, ch] = b, first = selArr()[0];
+  // segnalibro e condividi: le azioni che non stanno nella riga fissa
+  const bmOn = notes.isBm(bk, ch, first);
+  const bm = rowBtn();
+  bm.id = 'act-bm';
+  bm.setAttribute('aria-pressed', String(bmOn));
+  bm.textContent = bmOn ? 'Togli segnalibro' : 'Aggiungi segnalibro';
+  bm.addEventListener('click', toggleBookmarks);
+  const share = rowBtn();
+  share.id = 'act-share';
+  share.textContent = 'Condividi';
+  share.addEventListener('click', shareSel);
+  box.append(bm, share);
   // colori con nome
   for (let i = 0; i < 5; i++) {
     const row = rowBtn();
@@ -1044,10 +1079,12 @@ function bind() {
   });
 
   // selezione: barra azioni
+  $('act-hl').addEventListener('click', () => toggleHl());
   $('act-med').addEventListener('click', openEditorForSelection);
-  $('act-bm').addEventListener('click', toggleBookmarks);
   $('act-copy').addEventListener('click', () => copyToClip(copyText()).then(ok => toast(ok ? 'Copiato' : 'Non riesco a copiare')));
-  $('act-share').addEventListener('click', shareSel);
+  $('act-altro').addEventListener('click', () => toggleExpand());
+  // gesto dell'utente (tocco, rotella, tasto): solo allora una lettura aggiorna l'ultima lettura
+  ['pointerdown', 'wheel', 'keydown'].forEach(ev => window.addEventListener(ev, () => { userGesture = true; }, {passive: true, capture: true}));
 
   // maniglia: tocco espande, trascinamento su espande, trascinamento giù chiude
   const grab = $('act-grab');
@@ -1216,7 +1253,7 @@ async function copySetupLink() {
 async function afterConnect() {
   await sync.synchronize();
   paintConn();
-  await go(S.b, S.c, S.v);
+  await go(S.b, S.c, S.v, {restore: true});
 }
 function openConnect() {
   openSheet({title: 'Collega Google', build: ({body, close}) => {
@@ -1324,11 +1361,12 @@ async function start() {
   $('sync-alert').append(alerts(id => ctx.openNote(id)));
   applyLook();
   paintConn();
-  showSection('home');
+  // ultima lettura da meno di 20 minuti (avvio a freddo o ricarica): si riapre il lettore, altrimenti la Home
+  if (!recentlyRead()) showSection('home');
   await parole.ensure();
   const [b, c, v] = notes.pos();
   S.b = b; S.c = c; S.v = v;
-  await go(b, c, v);
+  await go(b, c, v, {restore: true});
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // nuova versione del servizio: il nuovo worker prende subito il controllo (skipWaiting + clients.claim in sw.js);
     // la pagina si ricarica una sola volta, e non mentre l'utente scrive nell'editor
