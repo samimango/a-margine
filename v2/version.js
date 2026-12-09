@@ -1,6 +1,8 @@
 /* Novità dell'ultimo rilascio (la versione stessa si legge dal nome della cache in sw.js: una sola fonte).
    Va aggiornato a ogni pubblicazione insieme a VERSION in sw.js. */
 export const NOTES = [
+  'Riprendi: se riapri entro 20 minuti torni al capitolo e al versetto dove eri; in Home «Riprendi» mostra il versetto.',
+  'Barra del versetto: Evidenzia, Nota, Copia e Altro (segnalibro e condividi dentro Altro).',
   'Google: «Incolla dagli appunti» per collegarti con un solo gesto, «Copia link di collegamento» dal dispositivo già collegato, stato di sincronizzazione sempre in Home.',
   'Cerca: filtri Antico/Nuovo Testamento e per libro, risultati raggruppati per libro.',
   'Bibbia offline: riscarica solo i capitoli senza titoli aggiornati, riprende da sola quando torna la rete.',
