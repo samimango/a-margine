@@ -11,7 +11,7 @@ export async function chapter(id,b,c){if(id!=='rv2020'){const a=await data('bibb
 let m=await chapters.cached(b,c);if(!m&&api.isConfigured()&&navigator.onLine){try{m=await chapters.fetchChapter(b,c)}catch{}}
 if(!m){m={};for(const [k,v] of Object.entries(chapters.passages))if(k.startsWith(b+'.'+c+'.'))m[k]=v}return Object.entries(m||{}).map(([k,t])=>[Number(k.split('.')[2]),t]).sort((a,b)=>a[0]-b[0])}
 export const normalize=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('it').trim();
-export function validId(id){if(typeof id!=='string')return false;if(/^free\.[\w-]{1,100}$/.test(id))return true;const m=id.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)(?:\.[\w-]{1,100})?$/);if(!m)return false;const [b,c,f,t]=m.slice(1).map(Number);return isBook(b)&&c>=1&&c<=counts[b]&&f>=1&&t>=f&&t<=176}
+export function validId(id){if(typeof id!=='string')return false;if(/^free\.[\w-]{1,100}$/.test(id))return true;const m=id.match(/^(\d+)\.(\d+)\.(\d+)(?:\.(\d+)(?:\.[\w-]{1,100})?)?$/);if(!m)return false;const [b,c,f]=m.slice(1,4).map(Number),t=m[4]===undefined?f:Number(m[4]);return isBook(b)&&c>=1&&c<=counts[b]&&f>=1&&t>=f&&t<=176}
 export function noteRef(id){if(id.startsWith('free.'))return 'Meditazione libera';return notes.ref(id)}
 const hist='margine.v3.history.';
 export const history=id=>store.getJson(hist+id,[],'array');
