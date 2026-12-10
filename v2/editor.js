@@ -128,7 +128,7 @@ export function open({id = null, b = null, c = null, from = 1, to = 1}) {
   paintState(text);
   toggleFmt(false);
   $('editor').hidden = false;
-  // Focus only when the user taps into the document; prevent unsolicited keyboard jumps.
+  requestAnimationFrame(() => { if (!ui.ta.value && cur) ui.ta.focus(); });
 }
 
 /* Avviso della nota rifiutata dal servizio (riga in cima all'editor) e contatore vicino al limite */

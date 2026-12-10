@@ -29,7 +29,7 @@ const LEADS = [[1.45, 'Stretta'], [1.65, 'Normale'], [1.9, 'Ampia']];
 const MARGINS = [[14, 'Stretti'], [22, 'Normali'], [32, 'Ampi']];
 const MODES = [['lettura', 'Lettura'], ['rif', 'Riferimenti'], ['studio', 'Studio']];
 const THEMES = [['light', 'Chiaro'], ['paper', 'Seppia'], ['dark', 'Scuro']];
-const TOP_PAD = 60;                     // spazio sotto la barra alta quando un versetto va in vista
+const topPad = () => ($('bar-top')?.offsetHeight || 52) + 12; // include la safe area del dispositivo
 const K_LAST = 'margine.v2.last', RESUME_MS = 20 * 60 * 1000;   // ultima lettura (ms) e finestra entro cui all'avvio si riapre il lettore
 
 /* ---------- Stato ---------- */
@@ -300,7 +300,7 @@ async function go(b, c, v = 1, {keepReturn = false, restore = false} = {}) {
   updateRef();
   const target = v > 1 ? $('text').querySelector(`.v[data-n="${v}"]`) : null;
   pendingV = sec === 'bibbia' ? 0 : v > 1 ? v : 0;
-  if (target && sec === 'bibbia') window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY - TOP_PAD);   // il versetto sotto la barra alta, non dietro
+  if (target && sec === 'bibbia') window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY - topPad());   // il versetto sotto la barra alta, non dietro
   else if (sec === 'bibbia') window.scrollTo(0, 0);
   lastY = window.scrollY;
   savePos();
@@ -343,7 +343,7 @@ function remember(b, c) {
 
 /* Posizione di lettura: versetto in cima allo schermo */
 function topVerse() {
-  const probe = TOP_PAD;
+  const probe = topPad();
   let best = null;
   for (const sp of $('text').querySelectorAll('.chap:not(.chap-missing) .v')) {
     if (sp.getBoundingClientRect().top <= probe) best = sp; else break;
@@ -354,7 +354,7 @@ function savePos() { notes.setPos(S.b, S.c, S.v); }
 function trackScroll() {
   cancelAnimationFrame(trackRaf);
   trackRaf = requestAnimationFrame(() => {
-    const probe = TOP_PAD;
+    const probe = topPad();
     let chapterEl = null;
     for (const s of $('text').querySelectorAll('.chap')) { if (s.getBoundingClientRect().top <= probe + 20) chapterEl = s; else break; }
     if (chapterEl) {
@@ -446,7 +446,7 @@ function keepSelVisible() {
   const limit = innerHeight - bar.offsetHeight - 12;      // offsetHeight non risente dell'animazione di comparsa
   const low = Math.max(...spans.map(x => x.getBoundingClientRect().bottom));
   const high = Math.min(...spans.map(x => x.getBoundingClientRect().top));
-  const d = Math.min(low - limit, high - TOP_PAD);
+  const d = Math.min(low - limit, high - topPad());
   if (d > 0) window.scrollBy(0, d);
 }
 /* Ridisegna colore, selezione e segni di meditazione di tutti i capitoli montati */
@@ -1173,7 +1173,7 @@ function ghostOut(el) {
 async function showSection(name, params) {
   if (name === sec && !params) return;
   const seq = ++secSeq;
-  if (sec === 'bibbia') readerY = window.scrollY; else secY[sec] = window.scrollY;
+  if (sec === 'bibbia') { readerY = window.scrollY; savePos(); } else secY[sec] = window.scrollY;
   // Sgancia listener e richieste della sezione uscente; non clonare migliaia di nodi per una transizione.
   mountedSection?.unmount?.(); mountedSection = null;
   cancelAnimationFrame(trackRaf); clearTimeout(posTimer);
