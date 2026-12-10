@@ -29,7 +29,7 @@ const LEADS = [[1.45, 'Stretta'], [1.65, 'Normale'], [1.9, 'Ampia']];
 const MARGINS = [[14, 'Stretti'], [22, 'Normali'], [32, 'Ampi']];
 const MODES = [['lettura', 'Lettura'], ['rif', 'Riferimenti'], ['studio', 'Studio']];
 const THEMES = [['light', 'Chiaro'], ['paper', 'Seppia'], ['dark', 'Scuro']];
-const TOP_PAD = 60;                     // spazio sotto la barra alta quando un versetto va in vista
+const topPad = () => ($('bar-top')?.offsetHeight || 52) + 12; // include la safe area del dispositivo
 const K_LAST = 'margine.v2.last', RESUME_MS = 20 * 60 * 1000;   // ultima lettura (ms) e finestra entro cui all'avvio si riapre il lettore
 
 /* ---------- Stato ---------- */
@@ -300,7 +300,7 @@ async function go(b, c, v = 1, {keepReturn = false, restore = false} = {}) {
   updateRef();
   const target = v > 1 ? $('text').querySelector(`.v[data-n="${v}"]`) : null;
   pendingV = sec === 'bibbia' ? 0 : v > 1 ? v : 0;
-  if (target && sec === 'bibbia') window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY - TOP_PAD);   // il versetto sotto la barra alta, non dietro
+  if (target && sec === 'bibbia') window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY - topPad());   // il versetto sotto la barra alta, non dietro
   else if (sec === 'bibbia') window.scrollTo(0, 0);
   lastY = window.scrollY;
   savePos();
@@ -343,7 +343,7 @@ function remember(b, c) {
 
 /* Posizione di lettura: versetto in cima allo schermo */
 function topVerse() {
-  const probe = TOP_PAD;
+  const probe = topPad();
   let best = null;
   for (const sp of $('text').querySelectorAll('.chap:not(.chap-missing) .v')) {
     if (sp.getBoundingClientRect().top <= probe) best = sp; else break;
@@ -354,7 +354,7 @@ function savePos() { notes.setPos(S.b, S.c, S.v); }
 function trackScroll() {
   cancelAnimationFrame(trackRaf);
   trackRaf = requestAnimationFrame(() => {
-    const probe = TOP_PAD;
+    const probe = topPad();
     let chapterEl = null;
     for (const s of $('text').querySelectorAll('.chap')) { if (s.getBoundingClientRect().top <= probe + 20) chapterEl = s; else break; }
     if (chapterEl) {
@@ -446,7 +446,7 @@ function keepSelVisible() {
   const limit = innerHeight - bar.offsetHeight - 12;      // offsetHeight non risente dell'animazione di comparsa
   const low = Math.max(...spans.map(x => x.getBoundingClientRect().bottom));
   const high = Math.min(...spans.map(x => x.getBoundingClientRect().top));
-  const d = Math.min(low - limit, high - TOP_PAD);
+  const d = Math.min(low - limit, high - topPad());
   if (d > 0) window.scrollBy(0, d);
 }
 /* Ridisegna colore, selezione e segni di meditazione di tutti i capitoli montati */
@@ -485,6 +485,9 @@ function renderActions() {
   $('actions').hidden = !on;
   document.body.classList.toggle('sel-on', on);
   if (!on) { $('act-more').hidden = true; $('actions').classList.remove('open'); $('act-altro').setAttribute('aria-expanded', 'false'); return; }
+  const [b, c] = selBook();
+  const ns = selArr();
+  $('act-ref').textContent = names[b] + ' ' + c + ',' + ns.join(', ');
   [...$('dots').children].forEach((d, i) => {
     const active = allHave(r => r.color === i);
     d.classList.toggle('on', Boolean(active));
@@ -869,7 +872,7 @@ function setupReaderSwipe() {
   let sw = null, busy = false;
   const dirOf = dx => (dx < 0 ? 1 : -1);             // 1 = successivo
   text.addEventListener('pointerdown', e => {
-    if (busy || e.button > 0 || wide() || sec !== 'bibbia' || sheetOpen()) return;
+    if (busy || !e.isPrimary || e.button > 0 || wide() || sel.size || sec !== 'bibbia' || sheetOpen() || e.target.closest('input, textarea, button, a, .pw, .xr')) return;
     sw = {id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, on: false, dx: 0};
   });
   text.addEventListener('pointermove', e => {
@@ -877,7 +880,7 @@ function setupReaderSwipe() {
     const dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
     if (!sw.on) {
       if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }   // scorrimento verticale: il lettore resta com'è
-      if (Math.abs(dx) < 10) return;
+      if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.45) return;
       sw.on = true;
       text.setPointerCapture(e.pointerId);
       text.classList.add('swiping');
@@ -893,16 +896,21 @@ function setupReaderSwipe() {
     text.classList.remove('swiping');
     swipedAt = performance.now();
     const d = dirOf(s.dx), v = s.dx / Math.max(16, e.timeStamp - s.t0);
-    const far = Math.abs(s.dx) > Math.min(120, innerWidth * 0.25) || Math.abs(v) > 0.5;
+    const far = Math.abs(s.dx) > Math.min(120, innerWidth * 0.28) || (Math.abs(s.dx) > 38 && Math.abs(v) > 0.65);
     if (!cancel && far && step(S.b, S.c, d)) { busy = true; pageSwipe(d, s.dx).finally(() => { busy = false; }); }
     else rebound(s.dx);
   };
   text.addEventListener('pointerup', e => finish(e, false));
   text.addEventListener('pointercancel', e => finish(e, true));
+  text.addEventListener('lostpointercapture', e => finish(e, true));
 
   async function pageSwipe(d, dx) {
-    const s = step(S.b, S.c, d);
-    if (s) await loadText(s[0], s[1]).catch(() => null);      // il capitolo nuovo è pronto prima che il vecchio esca: mai pagina vuota
+    const start = `${S.b}.${S.c}`, s = step(S.b, S.c, d);
+    // Non lasciare la pagina sospesa nella posizione del dito durante una richiesta lenta.
+    text.style.transform = '';
+    if (s) await loadText(s[0], s[1]).catch(() => null);
+    if (sec !== 'bibbia' || `${S.b}.${S.c}` !== start || sheetOpen() || sel.size) return;
+    dx = 0;
     if (reduced()) { await turn(d); text.animate([{opacity: 0}, {opacity: 1}], {duration: 160, easing: 'ease-out'}); return; }
     const out = text.animate([{transform: `translate3d(${dx}px,0,0)`, opacity: 1}, {transform: `translate3d(${-d * 100}%,0,0)`, opacity: 0}], {duration: 130, easing: EASE, fill: 'forwards'});
     await out.finished.catch(() => {});
@@ -1053,6 +1061,8 @@ function bind() {
   });
   $('btn-aa').addEventListener('click', openAa);
   $('btn-hist').addEventListener('click', openHistory);
+  $('btn-trans').addEventListener('click', () => tr.openTrans(transChanged));
+  $('act-close').addEventListener('click', clearSel);
   $('btn-prev').addEventListener('click', () => turn(-1));
   $('btn-next').addEventListener('click', () => turn(1));
   $('back').addEventListener('click', () => { if (returnTo) { const r = returnTo; hideBack(); go(r.b, r.c, r.v); } });
@@ -1089,7 +1099,9 @@ function bind() {
   // maniglia: tocco espande, trascinamento su espande, trascinamento giù chiude
   const grab = $('act-grab');
   let y0 = null;
-  grab.addEventListener('pointerdown', e => { y0 = e.clientY; grab.setPointerCapture(e.pointerId); });
+  grab.addEventListener('pointerdown', e => { if (!e.isPrimary || e.button > 0) return; y0 = e.clientY; grab.setPointerCapture(e.pointerId); });
+  grab.addEventListener('pointercancel', () => { y0 = null; });
+  grab.addEventListener('lostpointercapture', () => { y0 = null; });
   grab.addEventListener('pointerup', e => {
     if (y0 === null) return;
     const dy = e.clientY - y0; y0 = null;
@@ -1106,7 +1118,7 @@ function bind() {
   on('config:changed', paintConn);
   $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) showSection(b.dataset.sec); });
   $('conn').addEventListener('click', openConnect);
-  setupReaderSwipe(); setupEdgeBack(); setupPush(); setupEditorExit(); setupVerseKeys();
+  setupReaderSwipe(); setupEdgeBack(); setupEditorExit(); setupVerseKeys();
   // indicatore generale: una riga discreta in cima quando il telefono non ha rete
   const offl = $('offline'), paintOffline = () => { offl.hidden = navigator.onLine !== false; };
   window.addEventListener('online', paintOffline); window.addEventListener('offline', paintOffline); paintOffline();
@@ -1118,7 +1130,12 @@ function bind() {
 const SECTION_LABEL = {home: 'Home', cerca: 'Cerca', quaderno: 'Quaderno', studio: 'Studio'};
 const SECTION_READY = new Set(['home', 'cerca', 'quaderno', 'studio']);
 const OLD_APP = '../';                  // la vecchia app non ha indirizzi per schermata: si apre la sua pagina iniziale
-let secSeq = 0;
+let secSeq = 0, mountedSection = null;
+const sectionModules = new Map();
+function sectionModule(name) {
+  if (!sectionModules.has(name)) sectionModules.set(name, import('./sections/' + name + '.js').catch(err => { sectionModules.delete(name); console.error('sezione ' + name, err); return null; }));
+  return sectionModules.get(name);
+}
 /* Apre un passo dal lettore o da una sezione: torna al lettore, scorre al versetto e lo evidenzia */
 function openFromSection(b, c, v) {
   if (sec !== 'bibbia') showSection('bibbia');
@@ -1156,9 +1173,12 @@ function ghostOut(el) {
 async function showSection(name, params) {
   if (name === sec && !params) return;
   const seq = ++secSeq;
-  if (sec === 'bibbia') readerY = window.scrollY; else secY[sec] = window.scrollY;
-  // la pagina che esce sfuma (il lettore o la sezione precedente), mentre quella nuova compare
-  if (name !== sec) { if (sec === 'bibbia') ghostOut($('reader')); else if (!$('pane').hidden) ghostOut($('pane')); }
+  if (sec === 'bibbia') { readerY = window.scrollY; savePos(); } else secY[sec] = window.scrollY;
+  // Sgancia listener e richieste della sezione uscente; non clonare migliaia di nodi per una transizione.
+  mountedSection?.unmount?.(); mountedSection = null;
+  cancelAnimationFrame(trackRaf); clearTimeout(posTimer);
+  const focused = document.activeElement;
+  if (focused?.matches('input, textarea, select')) focused.blur();
   sec = name;
   clearSel(); closeSheet(true); editor.close();
   document.body.dataset.sec = name;
@@ -1166,7 +1186,7 @@ async function showSection(name, params) {
   setBars(true);
   const pane = $('pane');
   if (name === 'bibbia') {
-    pane.hidden = true; pane.classList.remove('sec-root'); pane.replaceChildren();
+    pane.hidden = true; pane.removeAttribute('aria-busy'); pane.classList.remove('sec-root', 'fx'); pane.replaceChildren();
     // il versetto da raggiungere è stato cercato mentre il lettore era nascosto: qui si va a lui
     const t = pendingV ? $('text').querySelector(`.v[data-n="${pendingV}"]`) : null;
     pendingV = 0;
@@ -1176,11 +1196,15 @@ async function showSection(name, params) {
   }
   pane.hidden = false;
   pane.classList.add('sec-root');
-  pane.classList.remove('fx'); void pane.offsetWidth; pane.classList.add('fx');
-  // le sezioni pronte; una sezione in arrivo si aggiunge qui quando il suo file è sul sito
-  const mod = SECTION_READY.has(name) ? await import('./sections/' + name + '.js').catch(err => { console.error('sezione ' + name, err); return null; }) : null;
+  pane.classList.remove('fx', 'sec-cerca', 'sec-quaderno', 'sec');
+  pane.replaceChildren();
+  pane.setAttribute('aria-busy', 'true');
+  const loading = setTimeout(() => { if (seq === secSeq) { const p = document.createElement('p'); p.className = 'pane-loading'; p.textContent = 'Caricamento…'; pane.append(p); } }, 180);
+  const mod = SECTION_READY.has(name) ? await sectionModule(name) : null;
+  clearTimeout(loading);
   if (seq !== secSeq) return;
-  if (mod) { pane.classList.remove('sec-cerca', 'sec-quaderno', 'sec'); mod.mount(pane, ctx, params); window.scrollTo(0, params ? 0 : (secY[name] ?? 0)); return; }
+  pane.removeAttribute('aria-busy');
+  if (mod) { mountedSection = mod.mount(pane, ctx, params) || null; pane.classList.add('fx'); window.scrollTo(0, params ? 0 : (secY[name] ?? 0)); return; }
   window.scrollTo(0, 0);
   const wrap = document.createElement('div'); wrap.className = 'st-root';
   const t = document.createElement('h1'); t.className = 'st-h1'; t.textContent = SECTION_LABEL[name] || name;
@@ -1353,7 +1377,7 @@ async function start() {
   /* la sincronizzazione parte dopo la verifica del link (se c'è), così non invia con una chiave non ancora controllata */
   linked.then(r => { paintConn(); if (r) toast(r.msg, r.ok ? 2200 : 4000); sync.init(); });
   on('sync:error', msg => toast('Sincronizzazione: ' + msg, 4000));
-  setIcon($('btn-hist'), 'clock');
+  setIcon($('btn-hist'), 'clock', 22);
   document.querySelectorAll('[data-ico]').forEach(n => setIcon(n, n.dataset.ico, n.classList.contains('ti') ? 24 : 18));
   buildDots();
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'sections.css';
@@ -1368,6 +1392,9 @@ async function start() {
   const [b, c, v] = notes.pos();
   S.b = b; S.c = c; S.v = v;
   await go(b, c, v, {restore: true});
+  // Warm modules, not datasets: no additional Bible requests or data writes.
+  const warm = () => { for (const name of SECTION_READY) sectionModule(name); };
+  if ('requestIdleCallback' in window) requestIdleCallback(warm, {timeout: 1500}); else setTimeout(warm, 400);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // nuova versione del servizio: il nuovo worker prende subito il controllo (skipWaiting + clients.claim in sw.js);
     // la pagina si ricarica una sola volta, e non mentre l'utente scrive nell'editor

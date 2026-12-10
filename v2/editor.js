@@ -57,6 +57,7 @@ function build() {
     bar.append(b);
   }
   const ta = document.createElement('textarea');
+  ta.placeholder = 'Scrivi la tua meditazione…';
   ta.id = 'ed-text'; ta.className = 'ed-text'; ta.setAttribute('aria-label', 'Testo della meditazione');
   ta.spellcheck = true; ta.setAttribute('autocapitalize', 'sentences');
   const count = document.createElement('p');
@@ -127,7 +128,7 @@ export function open({id = null, b = null, c = null, from = 1, to = 1}) {
   paintState(text);
   toggleFmt(false);
   $('editor').hidden = false;
-  requestAnimationFrame(() => { if (!ui.ta.value) ui.ta.focus(); });
+  requestAnimationFrame(() => { if (!ui.ta.value && cur) ui.ta.focus(); });
 }
 
 /* Avviso della nota rifiutata dal servizio (riga in cima all'editor) e contatore vicino al limite */

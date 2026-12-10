@@ -78,7 +78,10 @@ export function openSheet({title = '', dir = 'bottom', build, onClose}) {
   head.className = 'sheet-head';
   const t = document.createElement('h2');
   t.textContent = title;
-  head.append(t);
+  const close = document.createElement('button');
+  close.type = 'button'; close.className = 'sheet-close'; close.setAttribute('aria-label', 'Chiudi pannello');
+  setIcon(close, 'x', 20); close.addEventListener('click', () => closeSheet());
+  head.append(t, close);
   panel.append(grab, head, body);
   const scrim = document.createElement('div');
   scrim.className = 'scrim';
@@ -102,22 +105,22 @@ export function openSheet({title = '', dir = 'bottom', build, onClose}) {
 function dragSheet(root, panel, body, dir) {
   const scrim = root.querySelector('.scrim');
   const sign = dir === 'top' ? -1 : 1;
-  const atEdge = () => dir === 'top' ? body.scrollTop + body.clientHeight >= body.scrollHeight - 2 : body.scrollTop <= 0;
   let st = null;
   panel.addEventListener('pointerdown', e => {
-    if (!phoneNow() || e.button > 0 || !root.classList.contains('open')) return;
-    st = {id: e.pointerId, y0: e.clientY, t0: e.timeStamp, zone: Boolean(e.target.closest('.sheet-grab, .sheet-head')), on: false, dist: 0, h: panel.offsetHeight || 1};
+    // Solo la maniglia controlla il foglio. Il contenuto mantiene lo scroll nativo.
+    if (!phoneNow() || !e.isPrimary || e.button > 0 || !root.classList.contains('open') || !e.target.closest('.sheet-grab')) return;
+    st = {id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, on: false, dist: 0, h: panel.offsetHeight || 1};
   });
   panel.addEventListener('pointermove', e => {
     if (!st || e.pointerId !== st.id) return;
     const d = sign * (e.clientY - st.y0);            // verso la chiusura, in px
     if (!st.on) {
-      if (d < 8 || (!st.zone && !atEdge())) return;
+      if (Math.abs(e.clientX - st.x0) > Math.max(10, Math.abs(d))) { st = null; return; }
+      if (d < 8) return;
       st.on = true;
       panel.setPointerCapture(e.pointerId);
       root.classList.add('dragging');
-      body.style.overflowY = 'hidden';
-      st.t0 = e.timeStamp;
+
     }
     st.dist = Math.max(0, d);
     panel.style.transform = `translate3d(0, ${sign * st.dist}px, 0)`;
@@ -127,17 +130,17 @@ function dragSheet(root, panel, body, dir) {
     if (!st || e.pointerId !== st.id) return;
     const s = st; st = null;
     if (!s.on) return;
-    body.style.overflowY = '';
     root.classList.remove('dragging');
     const v = s.dist / Math.max(16, e.timeStamp - s.t0);     // px per ms
     // inline a riposo nello stesso istante in cui il foglio cambia stato: la transizione parte dalla posizione del dito
     panel.style.transform = ''; scrim.style.opacity = '';
-    if (!cancel && (s.dist > s.h * 0.3 || v > 0.5)) { closeSheet(); return; }
+    if (!cancel && (s.dist > Math.min(120, s.h * 0.3) || (s.dist > 32 && v > 0.6))) { closeSheet(); return; }
     panel.classList.add('rebound');
     setTimeout(() => panel.classList.remove('rebound'), 420);
   };
   panel.addEventListener('pointerup', e => end(e, false));
   panel.addEventListener('pointercancel', e => end(e, true));
+  panel.addEventListener('lostpointercapture', e => end(e, true));
 }
 export function closeSheet(silent = false, replacing = false) {
   const root = sheetEl();
@@ -147,10 +150,10 @@ export function closeSheet(silent = false, replacing = false) {
   root.classList.remove('open', 'dragging');
   clearTimeout(closeTimer);
   const cb = onCloseFn; onCloseFn = null;
-  if (!silent && cb) cb();
-  // chiusura silenziosa (anche per aprire subito un altro foglio): immediata, senza timer che rischi di nascondere il nuovo
+  // Programma la chiusura prima della callback: se apre un altro foglio, openSheet cancella questo timer.
   if (silent) { root.hidden = true; root.replaceChildren(); return; }
   closeTimer = setTimeout(() => { root.hidden = true; root.replaceChildren(); }, 220);
+  if (cb) cb();
 }
 export const sheetOpen = () => !sheetEl().hidden;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });

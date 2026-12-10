@@ -184,3 +184,40 @@
 @media (min-width: 1200px) { .st-tool-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width: 340px) { .st-tool.st-li { padding:12px; } }
 @media (hover:hover) { .st-tool:hover, .hm-settings-btn:hover { background:var(--chip); } }
+
+/* The Studio list is a workspace, not a wall of identically sized cards. */
+.st-tool-grid { gap:0; grid-template-columns:1fr; border-top:1px solid var(--line); }
+.st-tool.st-li { flex-direction:row; align-items:center; gap:16px; min-height:72px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:none; padding:14px 30px 14px 2px; }
+.st-tool .st-li-main { flex:1; width:auto; }
+.st-tool .st-tool-icon { flex:0 0 40px; height:40px; }
+.st-tool .chev { top:calc(50% - 4px); right:8px; }
+.st-tool .st-li-t { font-size:17px; }
+.st-tool .st-li-s { font-size:13px; }
+@media(min-width:900px) { .st-tool-grid { grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:24px; } }
+
+/* Editorial Home: the continuation is the focal point; lists stay quiet. */
+.hm-head { padding-top:14px; padding-bottom:5px; }
+.hm-title { font-size:38px; font-weight:680; }
+.hm-sec { margin-top:30px; }
+.hm-sec-t { font-size:19px; font-weight:650; letter-spacing:-.025em; margin:0 0 12px; }
+.hm-resume { background:var(--panel); border-radius:14px; box-shadow:none; border:1px solid var(--line); }
+.hm-resume-t { font-size:clamp(30px,8vw,40px); font-weight:400; }
+.hm-resume-v { line-height:1.65; }
+.hm .hm-group { background:none; box-shadow:none; border-top:1px solid var(--line); border-radius:0; }
+.hm .hm-row { padding:15px 2px; min-height:64px; }
+.hm-row-t { font-weight:600; }
+.hm-row-s { line-height:1.5; }
+.hm-cov { display:flex; flex-direction:column; align-items:center; gap:8px; width:76px; }
+.hm-cov-name { font-size:11px; line-height:1.25; text-align:center; white-space:normal; }
+.hm-syncrow { margin-top:24px; border-top:1px solid var(--line); }
+.st-h1 { font-size:38px; font-weight:680; margin-bottom:22px; }
+.st-entry-title { font-family:var(--face,Georgia,serif); font-weight:400; font-size:38px; }
+.st-bar { margin-bottom:10px; }
+.st-group-in { background:none; box-shadow:none; border-top:1px solid var(--line); border-radius:0; }
+.st-group-in .st-li { padding-inline:2px; min-height:58px; }
+.st-recent .st-li { border-radius:12px; }
+@keyframes studioForward { from { opacity:.55; transform:translateX(22px); } to { opacity:1; transform:none; } }
+@keyframes studioBack { from { opacity:.55; transform:translateX(-18px); } to { opacity:1; transform:none; } }
+.st-enter-forward { animation:studioForward 230ms var(--spring) both; }
+.st-enter-back { animation:studioBack 200ms var(--spring) both; }
+@media(prefers-reduced-motion:reduce) { .st-enter-forward,.st-enter-back {animation:none;} }

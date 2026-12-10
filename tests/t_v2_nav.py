@@ -147,3 +147,17 @@ def test_v2_cerca_fuoco_sul_contenitore(env, dev):
     eq(pg.evaluate('getComputedStyle(document.querySelector("#pane .sec-search")).borderRadius'), '12px', 'stesso raggio del contenitore')
     if dev == 'phone':
         pg.screenshot(path=str(harness.ROOT / 'demo' / 'cerca-fuoco-telefono.png'))
+
+
+@test()
+def test_cerca_ritorno_mantiene_query(env, dev):
+    pg = v2(env, dev)
+    pg.click('#tabs [data-sec="cerca"]')
+    pg.wait_for_selector('#pane .sec-input')
+    pg.fill('#pane .sec-input', 'di prova')
+    pg.press('#pane .sec-input', 'Enter')
+    pg.click('#tabs [data-sec="home"]')
+    pg.wait_for_selector('#pane .hm-title')
+    pg.click('#tabs [data-sec="cerca"]')
+    pg.wait_for_selector('#pane .sec-input')
+    eq(pg.input_value('#pane .sec-input'), 'di prova', 'query conservata tornando a Cerca')
