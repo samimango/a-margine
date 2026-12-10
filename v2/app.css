@@ -387,7 +387,6 @@ html[data-theme="dark"] .dot.k4 { --d: #ad76ff; }
 .sheet-head h2 { min-height:44px; padding:8px 52px 12px; }
 .sheet-close { position:absolute; right:8px; top:0; width:44px; height:44px; display:grid; place-items:center; color:var(--accent-text); border-radius:50%; }
 .sheet-grab { min-height:28px; touch-action:none; }
-.sheet-body { touch-action:pan-y; }
 .panel { max-height:86dvh; }
 .panel.top { max-height:84dvh; }
 @media (min-width:900px) { .sheet-head h2 { padding-top:16px; } .sheet-close { top:6px; } }
