@@ -91,7 +91,7 @@ function meditations(ctx) {
   const [book] = notes.pos();
   const all = notes.noteIds().map(id => ({id, rec: notes.record(id)})).sort((x, y) => (y.rec.t || 0) - (x.rec.t || 0));
   const related = all.filter(x => x.id.startsWith(book + '.'));
-  const list = (related.length ? related : all).slice(0, 3);
+  const list = [...related, ...all.filter(x => !x.id.startsWith(book + '.'))].slice(0, 3);
   if (!list.length) return quiet('Nessuna meditazione ancora. Nel lettore tocca un versetto e scegli «Meditazione».');
   return group(list.map(({id, rec}) => {
     const [bk, ch] = id.split('.').map(Number);

@@ -179,7 +179,7 @@ export function mount(el, ctx) {
   function localNotes(term) {
     const re = termRegex(term);
     return notes.noteIds().filter(id => {
-      if (id.startsWith('free.')) return false;
+      if (id.startsWith('free.')) { re.lastIndex = 0; return st.tab === 'notes' && re.test(notes.record(id).note || ''); }
       const [b] = idParts(id);
       if (!inScope(b)) return false;
       re.lastIndex = 0;
@@ -214,7 +214,7 @@ export function mount(el, ctx) {
       status.textContent = ids.length ? ids.length + ' meditazioni trovate' : 'Nessuna meditazione trovata.';
       for (const id of ids) {
         const [b, c, v] = idParts(id);
-        hits.append(resultRow(notes.ref(id), snippetOf(notes.record(id).note, term), () => ctx.openNote(id)));
+        hits.append(resultRow(id.startsWith('free.') ? 'Meditazione libera' : notes.ref(id), snippetOf(notes.record(id).note, term), () => ctx.openNote(id)));
       }
       return;
     }
