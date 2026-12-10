@@ -148,3 +148,22 @@ html[data-theme="dark"] .v.flash { background: rgba(123, 151, 200, .26); }
 .q-snip { font-size:16px; line-height:1.55; }
 .q-add { min-width:44px; min-height:44px; }
 .editor .ed-text { line-height:1.75; }
+
+/* Distinct workspaces: search is a result list, notebook is a writing library. */
+.sec-title { font-size:38px; font-weight:680; margin-bottom:22px; }
+.sec-search { min-height:52px; background:var(--panel); border:1px solid var(--line); }
+.sec-input { font-size:16px; }
+.sec-scope { gap:6px; }
+.sec-pill { border-radius:8px; padding:0 12px; font-size:13px; }
+.sec-gh { background:transparent; border-bottom:1px solid var(--line); border-radius:0; padding-inline:2px; }
+.sec-row { border-radius:0; padding:16px 2px; gap:7px; }
+.sec-ref { font-size:13px; font-weight:650; }
+.q-list { background:none; box-shadow:none; border-radius:0; border-top:1px solid var(--line); }
+.q-list .row { padding:17px 2px; min-height:70px; }
+.q-title { font-size:21px; font-weight:500; }
+.q-meta { font-size:12px; }
+.q-add { background:var(--accent-text); color:var(--accent-ink); }
+.editor .ed-head { border-bottom:1px solid var(--line); }
+.ed-date { margin-top:16px; }
+.editor .ed-text { padding:20px 2px; font-size:19px; line-height:1.75; }
+.ed-fmt { margin-top:8px; }

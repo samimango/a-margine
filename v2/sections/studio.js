@@ -18,15 +18,17 @@ export function mount(el, c, params) {
   if (params?.kind === 'misura') {
     stack = [listPage(), misurePage({id: params.id, n: params.n})];
     draw();
-    return;
+    return {unmount() { rememberPage(); stack[stack.length - 1]?.dispose?.(); }};
   }
   if (params?.kind) {
     stack = [listPage()];
+    draw();
     openEntry(params.kind, params.id);
-    return;
+    return {unmount() { rememberPage(); stack[stack.length - 1]?.dispose?.(); }};
   }
   if (!stack.length) stack = [listPage()];
   draw();
+  return {unmount() { rememberPage(); stack[stack.length - 1]?.dispose?.(); }};
 }
 
 /* ---------- pila delle pagine ---------- */
@@ -35,16 +37,16 @@ function rememberPage() {
   page.scrollY = window.scrollY;
   page.query = root.querySelector('input[type="search"]')?.value || '';
 }
-function push(page) { rememberPage(); stack.push(page); draw(); window.scrollTo(0, 0); }
+function push(page) { rememberPage(); stack[stack.length - 1]?.dispose?.(); stack.push(page); draw('forward'); window.scrollTo(0, 0); }
 function pop() {
   const p = stack.pop();
   p?.dispose?.();
   if (!stack.length) stack = [listPage()];
-  draw();
+  draw('back');
   const current = stack[stack.length - 1];
   window.scrollTo(0, current.scrollY || 0);
 }
-function draw() {
+function draw(direction = '') {
   const top = stack[stack.length - 1], parent = stack[stack.length - 2];
   root.replaceChildren();
   if (parent) {
@@ -52,7 +54,7 @@ function draw() {
       h('button', {class: 'st-back', type: 'button', 'aria-label': 'Indietro, ' + parent.title, on: {click: pop}},
         h('span', {class: 'chev l', 'aria-hidden': 'true'}), h('span', {text: parent.title}))));
   }
-  const body = h('div', {class: 'st-body'});
+  const body = h('div', {class: 'st-body' + (direction ? ' st-enter-' + direction : '')});
   if (!top.noTitle) body.append(h('h1', {class: 'st-h1', text: top.title}));
   root.append(body);
   top.render(body);

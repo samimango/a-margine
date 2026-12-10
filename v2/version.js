@@ -1,6 +1,7 @@
 /* Novità dell'ultimo rilascio (la versione stessa si legge dal nome della cache in sw.js: una sola fonte).
    Va aggiornato a ogni pubblicazione insieme a VERSION in sw.js. */
 export const NOTES = [
+  'Nuova struttura dell’interfaccia: ricerca e quaderno ricordano lo stato, Studio usa transizioni esplicite, lettore con traduzioni e chiusura selezione sempre raggiungibili.',
   'Interazioni: trascinamento solo dalla maniglia dei pannelli, chiusura esplicita, swipe più selettivo, ritorno alle ricerche nello Studio.',
   'Interfaccia rifinita: tema scuro OLED, contrasto netto, Home contestuale, impostazioni in un foglio dedicato e strumenti dello Studio in griglia.',
   'Correzioni: ripresa durante lo scorrimento, ricerca senza risposte obsolete, apertura delle meditazioni libere e installazione atomica del guscio offline.',

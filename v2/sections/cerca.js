@@ -82,11 +82,13 @@ async function localVerses() {
   return map;
 }
 
+let savedSearch = null;
 export function mount(el, ctx) {
   el.replaceChildren();
   el.classList.add('sec', 'sec-cerca');
   const st = {tab: 'bible', testament: 'all', book: -1, notes: false, run: 0, term: '', start: 1, recent: false,
     seen: null, collapsed: new Set(), localCount: 0, noteCount: 0, total: 0};
+  if (savedSearch) Object.assign(st, savedSearch.filters);
   const inScope = b => inScopeOf(b, st);
   let items = [];   // risultati della Bibbia per la ricerca in corso: {b, c, v, ref, text, tap}
 
@@ -334,8 +336,9 @@ export function mount(el, ctx) {
 
   drawScope();
   drawPills();
-  renderEmpty();
-  setTimeout(() => { if (!el.hidden && !input.value) input.focus({preventScroll: true}); }, 0);
-  /* se la sezione cambia da fuori, lo stato vuoto resta corretto */
-  return {unmount() { clearTimeout(timer); st.run++; }};
+  input.value = savedSearch?.query || '';
+  filterBtn.classList.toggle('on', st.notes);
+  renderJump(input.value);
+  if (input.value.trim()) run(); else renderEmpty();
+  return {unmount() { clearTimeout(timer); st.run++; savedSearch = {query: input.value, filters: {tab: st.tab, testament: st.testament, book: st.book, notes: st.notes}}; }};
 }

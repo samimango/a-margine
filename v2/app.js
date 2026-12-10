@@ -485,6 +485,9 @@ function renderActions() {
   $('actions').hidden = !on;
   document.body.classList.toggle('sel-on', on);
   if (!on) { $('act-more').hidden = true; $('actions').classList.remove('open'); $('act-altro').setAttribute('aria-expanded', 'false'); return; }
+  const [b, c] = selBook();
+  const ns = selArr();
+  $('act-ref').textContent = names[b] + ' ' + c + ',' + ns.join(', ');
   [...$('dots').children].forEach((d, i) => {
     const active = allHave(r => r.color === i);
     d.classList.toggle('on', Boolean(active));
@@ -1058,6 +1061,8 @@ function bind() {
   });
   $('btn-aa').addEventListener('click', openAa);
   $('btn-hist').addEventListener('click', openHistory);
+  $('btn-trans').addEventListener('click', () => tr.openTrans(transChanged));
+  $('act-close').addEventListener('click', clearSel);
   $('btn-prev').addEventListener('click', () => turn(-1));
   $('btn-next').addEventListener('click', () => turn(1));
   $('back').addEventListener('click', () => { if (returnTo) { const r = returnTo; hideBack(); go(r.b, r.c, r.v); } });
@@ -1113,7 +1118,7 @@ function bind() {
   on('config:changed', paintConn);
   $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (b) showSection(b.dataset.sec); });
   $('conn').addEventListener('click', openConnect);
-  setupReaderSwipe(); setupEdgeBack(); setupPush(); setupEditorExit(); setupVerseKeys();
+  setupReaderSwipe(); setupEdgeBack(); setupEditorExit(); setupVerseKeys();
   // indicatore generale: una riga discreta in cima quando il telefono non ha rete
   const offl = $('offline'), paintOffline = () => { offl.hidden = navigator.onLine !== false; };
   window.addEventListener('online', paintOffline); window.addEventListener('offline', paintOffline); paintOffline();
@@ -1125,7 +1130,12 @@ function bind() {
 const SECTION_LABEL = {home: 'Home', cerca: 'Cerca', quaderno: 'Quaderno', studio: 'Studio'};
 const SECTION_READY = new Set(['home', 'cerca', 'quaderno', 'studio']);
 const OLD_APP = '../';                  // la vecchia app non ha indirizzi per schermata: si apre la sua pagina iniziale
-let secSeq = 0;
+let secSeq = 0, mountedSection = null;
+const sectionModules = new Map();
+function sectionModule(name) {
+  if (!sectionModules.has(name)) sectionModules.set(name, import('./sections/' + name + '.js').catch(err => { sectionModules.delete(name); console.error('sezione ' + name, err); return null; }));
+  return sectionModules.get(name);
+}
 /* Apre un passo dal lettore o da una sezione: torna al lettore, scorre al versetto e lo evidenzia */
 function openFromSection(b, c, v) {
   if (sec !== 'bibbia') showSection('bibbia');
@@ -1164,8 +1174,11 @@ async function showSection(name, params) {
   if (name === sec && !params) return;
   const seq = ++secSeq;
   if (sec === 'bibbia') readerY = window.scrollY; else secY[sec] = window.scrollY;
-  // la pagina che esce sfuma (il lettore o la sezione precedente), mentre quella nuova compare
-  if (name !== sec) { if (sec === 'bibbia') ghostOut($('reader')); else if (!$('pane').hidden) ghostOut($('pane')); }
+  // Sgancia listener e richieste della sezione uscente; non clonare migliaia di nodi per una transizione.
+  mountedSection?.unmount?.(); mountedSection = null;
+  cancelAnimationFrame(trackRaf); clearTimeout(posTimer);
+  const focused = document.activeElement;
+  if (focused?.matches('input, textarea, select')) focused.blur();
   sec = name;
   clearSel(); closeSheet(true); editor.close();
   document.body.dataset.sec = name;
@@ -1173,7 +1186,7 @@ async function showSection(name, params) {
   setBars(true);
   const pane = $('pane');
   if (name === 'bibbia') {
-    pane.hidden = true; pane.classList.remove('sec-root'); pane.replaceChildren();
+    pane.hidden = true; pane.removeAttribute('aria-busy'); pane.classList.remove('sec-root', 'fx'); pane.replaceChildren();
     // il versetto da raggiungere è stato cercato mentre il lettore era nascosto: qui si va a lui
     const t = pendingV ? $('text').querySelector(`.v[data-n="${pendingV}"]`) : null;
     pendingV = 0;
@@ -1183,11 +1196,15 @@ async function showSection(name, params) {
   }
   pane.hidden = false;
   pane.classList.add('sec-root');
-  pane.classList.remove('fx'); void pane.offsetWidth; pane.classList.add('fx');
-  // le sezioni pronte; una sezione in arrivo si aggiunge qui quando il suo file è sul sito
-  const mod = SECTION_READY.has(name) ? await import('./sections/' + name + '.js').catch(err => { console.error('sezione ' + name, err); return null; }) : null;
+  pane.classList.remove('fx', 'sec-cerca', 'sec-quaderno', 'sec');
+  pane.replaceChildren();
+  pane.setAttribute('aria-busy', 'true');
+  const loading = setTimeout(() => { if (seq === secSeq) { const p = document.createElement('p'); p.className = 'pane-loading'; p.textContent = 'Caricamento…'; pane.append(p); } }, 180);
+  const mod = SECTION_READY.has(name) ? await sectionModule(name) : null;
+  clearTimeout(loading);
   if (seq !== secSeq) return;
-  if (mod) { pane.classList.remove('sec-cerca', 'sec-quaderno', 'sec'); mod.mount(pane, ctx, params); window.scrollTo(0, params ? 0 : (secY[name] ?? 0)); return; }
+  pane.removeAttribute('aria-busy');
+  if (mod) { mountedSection = mod.mount(pane, ctx, params) || null; pane.classList.add('fx'); window.scrollTo(0, params ? 0 : (secY[name] ?? 0)); return; }
   window.scrollTo(0, 0);
   const wrap = document.createElement('div'); wrap.className = 'st-root';
   const t = document.createElement('h1'); t.className = 'st-h1'; t.textContent = SECTION_LABEL[name] || name;
@@ -1360,7 +1377,7 @@ async function start() {
   /* la sincronizzazione parte dopo la verifica del link (se c'è), così non invia con una chiave non ancora controllata */
   linked.then(r => { paintConn(); if (r) toast(r.msg, r.ok ? 2200 : 4000); sync.init(); });
   on('sync:error', msg => toast('Sincronizzazione: ' + msg, 4000));
-  setIcon($('btn-hist'), 'clock');
+  setIcon($('btn-hist'), 'clock', 22);
   document.querySelectorAll('[data-ico]').forEach(n => setIcon(n, n.dataset.ico, n.classList.contains('ti') ? 24 : 18));
   buildDots();
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'sections.css';
@@ -1375,6 +1392,9 @@ async function start() {
   const [b, c, v] = notes.pos();
   S.b = b; S.c = c; S.v = v;
   await go(b, c, v, {restore: true});
+  // Warm modules, not datasets: no additional Bible requests or data writes.
+  const warm = () => { for (const name of SECTION_READY) sectionModule(name); };
+  if ('requestIdleCallback' in window) requestIdleCallback(warm, {timeout: 1500}); else setTimeout(warm, 400);
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // nuova versione del servizio: il nuovo worker prende subito il controllo (skipWaiting + clients.claim in sw.js);
     // la pagina si ricarica una sola volta, e non mentre l'utente scrive nell'editor

@@ -36,11 +36,11 @@ function build(ctx) {
   root.append(
     h('header', {class: 'hm-head'},
       h('div', {}, h('p', {class: 'hm-date', text: today}), h('h1', {class: 'hm-title', text: 'Home'})), gear),
-    syncRow(ctx),
     section('Riprendi la lettura', resume(ctx)),
     section('Ultime meditazioni', meditations(ctx)),
     section('Libreria', library(ctx)),
-    section('Ultimi approfondimenti', recentStudy(ctx)));
+    section('Ultimi approfondimenti', recentStudy(ctx)),
+    syncRow(ctx));
   return root;
 }
 
@@ -110,7 +110,7 @@ function library(ctx) {
   const strip = h('div', {class: 'hm-covers'});
   for (let b = 0; b < names.length; b++) {
     strip.append(h('button', {class: 'hm-cov', type: 'button', 'aria-label': names[b], on: {click: () => ctx.openRef(b, 1, 1)}},
-      cover(b, {w: 64, h: 90, title: false})));
+      cover(b, {w: 64, h: 90, title: false}), h('span', {class: 'hm-cov-name', text: names[b]})));
   }
   const all = h('button', {class: 'hm-all', type: 'button', text: 'Tutti i libri', on: {click: () => allBooks(ctx)}});
   return h('div', {}, strip, all);
