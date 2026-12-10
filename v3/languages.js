@@ -1,7 +1,7 @@
 /* Source: STEPBible.org / Tyndale House Cambridge, CC BY 4.0.
    Source rows are preserved with their textual variant markers. */
 export const SOURCE='https://stepbible.github.io/STEPBible-Data/';
-const ROOT='https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/Translators%20Amalgamated%20OT%2BNT/';
+const ROOT='https://raw.githubusercontent.com/STEPBible/STEPBible-Data/5de0a47f35f0fc13dfe1430d104e5db8a4285f9c/Translators%20Amalgamated%20OT%2BNT/';
 export const codes='Gen Exo Lev Num Deu Jos Jdg Rut 1Sa 2Sa 1Ki 2Ki 1Ch 2Ch Ezr Neh Est Job Psa Pro Ecc Sng Isa Jer Lam Ezk Dan Hos Jol Amo Oba Jon Mic Nam Hab Zep Hag Zec Mal Mat Mrk Luk Jhn Act Rom 1Co 2Co Gal Eph Php Col 1Th 2Th 1Ti 2Ti Tit Phm Heb Jas 1Pe 2Pe 1Jn 2Jn 3Jn Jud Rev'.split(' ');
 export const groups=[['Gen-Deu',0,4],['Jos-Est',5,16],['Job-Sng',17,21],['Isa-Mal',22,38],['Mat-Jhn',39,42],['Act-Rev',43,65]];
 const urls=groups.map(([range,b])=>ROOT+encodeURIComponent((b<39?'TAHOT ':'TAGNT ')+range+(b<39?' - Translators Amalgamated Hebrew OT - STEPBible.org CC BY.txt':' - Translators Amalgamated Greek NT - STEPBible.org CC-BY.txt')));
@@ -30,14 +30,17 @@ async function scan(r,visit){
 const mem=new Map();
 export async function originalChapter(b,c){
  const key=b+'.'+c;if(mem.has(key))return mem.get(key);
- const out={};await scan(await response(b),line=>{const x=parseLine(line);if(x&&x.b===b&&x.c===c)(out[x.v]??=[]).push(x)});
+ const cache=await caches.open(CACHE),chapterURL=new URL('original-cache/'+key+'.json',import.meta.url).href;
+ const cached=await cache.match(chapterURL);if(cached){const out=await cached.json();if(mem.size>=4)mem.delete(mem.keys().next().value);mem.set(key,out);return out}
+ const out={};await scan(await response(b,true),line=>{const x=parseLine(line);if(x&&x.b===b&&x.c===c)(out[x.v]??=[]).push(x)});
  if(!Object.keys(out).length)throw Error('Nessun dato riconosciuto per questo capitolo: verifica la fonte e la numerazione.');
+ try{await cache.put(chapterURL,new Response(JSON.stringify(out),{headers:{'Content-Type':'application/json'}}))}catch{}
  if(mem.size>=4)mem.delete(mem.keys().next().value);mem.set(key,out);return out
 }
 export async function occurrences(code,b,onProgress=()=>{},cancel=()=>false){
  const simple=s=>(String(s).match(/[HG]\d{1,5}/)||[])[0]?.replace(/^([HG])0+/,'$1'),wanted=simple(code);if(!wanted)return [];
  const out=[],seen=new Set();
- for(const [label,first] of groups.filter(x=>(x[1]<39)===(b<39))){if(cancel())break;onProgress(label);await scan(await response(first),line=>{if(cancel())return false;const x=parseLine(line);if(x&&x.primary&&simple(x.code)===wanted){const k=x.b+'.'+x.c+'.'+x.v;if(!seen.has(k)){seen.add(k);out.push(x)}}})}return out
+ for(const [label,first] of groups.filter(x=>(x[1]<39)===(b<39))){if(cancel())break;onProgress(label);await scan(await response(first,true),line=>{if(cancel())return false;const x=parseLine(line);if(x&&x.primary&&simple(x.code)===wanted){const k=x.b+'.'+x.c+'.'+x.v;if(!seen.has(k)){seen.add(k);out.push(x)}}})}return out
 }
 export async function downloadAll(onProgress=()=>{},cancel=()=>false){const cache=await caches.open(CACHE);let done=0,failed=0;for(const [label,b] of groups){if(cancel())break;try{const r=await response(b,true);if(!r||!await cache.match(sourceURL(b)))throw Error();await r.body?.cancel();done++}catch{failed++}onProgress({done,failed,label,total:groups.length})}return{done,failed,total:groups.length}}
 export async function status(){const c=await caches.open(CACHE);return (await Promise.all(urls.map(u=>c.match(u)))).filter(Boolean).length}
