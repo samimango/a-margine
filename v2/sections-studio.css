@@ -184,3 +184,13 @@
 @media (min-width: 1200px) { .st-tool-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width: 340px) { .st-tool.st-li { padding:12px; } }
 @media (hover:hover) { .st-tool:hover, .hm-settings-btn:hover { background:var(--chip); } }
+
+/* The Studio list is a workspace, not a wall of identically sized cards. */
+.st-tool-grid { gap:0; grid-template-columns:1fr; border-top:1px solid var(--line); }
+.st-tool.st-li { flex-direction:row; align-items:center; gap:16px; min-height:72px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:none; padding:14px 30px 14px 2px; }
+.st-tool .st-li-main { flex:1; width:auto; }
+.st-tool .st-tool-icon { flex:0 0 40px; height:40px; }
+.st-tool .chev { top:calc(50% - 4px); right:8px; }
+.st-tool .st-li-t { font-size:17px; }
+.st-tool .st-li-s { font-size:13px; }
+@media(min-width:900px) { .st-tool-grid { grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:24px; } }

@@ -30,13 +30,19 @@ export function mount(el, c, params) {
 }
 
 /* ---------- pila delle pagine ---------- */
-function push(page) { stack.push(page); window.scrollTo(0, 0); draw(); }
+function rememberPage() {
+  const page = stack[stack.length - 1]; if (!page || !root?.isConnected) return;
+  page.scrollY = window.scrollY;
+  page.query = root.querySelector('input[type="search"]')?.value || '';
+}
+function push(page) { rememberPage(); stack.push(page); draw(); window.scrollTo(0, 0); }
 function pop() {
   const p = stack.pop();
   p?.dispose?.();
   if (!stack.length) stack = [listPage()];
-  window.scrollTo(0, 0);
   draw();
+  const current = stack[stack.length - 1];
+  window.scrollTo(0, current.scrollY || 0);
 }
 function draw() {
   const top = stack[stack.length - 1], parent = stack[stack.length - 2];
@@ -50,6 +56,8 @@ function draw() {
   if (!top.noTitle) body.append(h('h1', {class: 'st-h1', text: top.title}));
   root.append(body);
   top.render(body);
+  const input = body.querySelector('input[type="search"]');
+  if (input && top.query) { input.value = top.query; input.dispatchEvent(new Event('input')); }
 }
 
 /* ---------- elementi di elenco ---------- */
@@ -71,9 +79,16 @@ function mappaPage(luogo) {
   return page;
 }
 const libreriaPage = (title, load, rowOf) => ({title, render(body) {
+  const page = stack[stack.length - 1];
   const box = h('div', {}, h('p', {class: 'st-hint', text: 'Caricamento…'}));
   body.append(box);
-  load().then(list => box.replaceChildren(searchBox(list, rowOf)))
+  load().then(list => {
+    if (!body.isConnected) return;
+    box.replaceChildren(searchBox(list, rowOf));
+    const input = box.querySelector('input');
+    if (page.query) { input.value = page.query; input.dispatchEvent(new Event('input')); }
+    if (page.scrollY) window.scrollTo(0, page.scrollY);
+  })
     .catch(() => box.replaceChildren(h('p', {class: 'st-hint', text: 'Non riesco a leggere questi dati. Riprova con la rete attiva.'})));
 }});
 
@@ -198,6 +213,7 @@ function listPage() {
 
 /* Apre una scheda (luogo, personaggio, misura, libro) e la ricorda per la Home */
 async function openEntry(kind, id) {
+  const origin = root, originPage = stack[stack.length - 1];
   let page = null, title = '';
   try {
     if (kind === 'luogo') {
@@ -219,6 +235,7 @@ async function openEntry(kind, id) {
     return;
   }
   if (!page) { ctx.ui.toast('Scheda non trovata.'); return; }
+  if (root !== origin || !origin?.isConnected || stack[stack.length - 1] !== originPage) return;
   dati.remember(kind, id, title);
   push(page);
 }

@@ -869,7 +869,7 @@ function setupReaderSwipe() {
   let sw = null, busy = false;
   const dirOf = dx => (dx < 0 ? 1 : -1);             // 1 = successivo
   text.addEventListener('pointerdown', e => {
-    if (busy || e.button > 0 || wide() || sec !== 'bibbia' || sheetOpen()) return;
+    if (busy || !e.isPrimary || e.button > 0 || wide() || sel.size || sec !== 'bibbia' || sheetOpen() || e.target.closest('input, textarea, button, a, .pw, .xr')) return;
     sw = {id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, on: false, dx: 0};
   });
   text.addEventListener('pointermove', e => {
@@ -877,7 +877,7 @@ function setupReaderSwipe() {
     const dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
     if (!sw.on) {
       if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }   // scorrimento verticale: il lettore resta com'è
-      if (Math.abs(dx) < 10) return;
+      if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.45) return;
       sw.on = true;
       text.setPointerCapture(e.pointerId);
       text.classList.add('swiping');
@@ -893,16 +893,21 @@ function setupReaderSwipe() {
     text.classList.remove('swiping');
     swipedAt = performance.now();
     const d = dirOf(s.dx), v = s.dx / Math.max(16, e.timeStamp - s.t0);
-    const far = Math.abs(s.dx) > Math.min(120, innerWidth * 0.25) || Math.abs(v) > 0.5;
+    const far = Math.abs(s.dx) > Math.min(120, innerWidth * 0.28) || (Math.abs(s.dx) > 38 && Math.abs(v) > 0.65);
     if (!cancel && far && step(S.b, S.c, d)) { busy = true; pageSwipe(d, s.dx).finally(() => { busy = false; }); }
     else rebound(s.dx);
   };
   text.addEventListener('pointerup', e => finish(e, false));
   text.addEventListener('pointercancel', e => finish(e, true));
+  text.addEventListener('lostpointercapture', e => finish(e, true));
 
   async function pageSwipe(d, dx) {
-    const s = step(S.b, S.c, d);
-    if (s) await loadText(s[0], s[1]).catch(() => null);      // il capitolo nuovo è pronto prima che il vecchio esca: mai pagina vuota
+    const start = `${S.b}.${S.c}`, s = step(S.b, S.c, d);
+    // Non lasciare la pagina sospesa nella posizione del dito durante una richiesta lenta.
+    text.style.transform = '';
+    if (s) await loadText(s[0], s[1]).catch(() => null);
+    if (sec !== 'bibbia' || `${S.b}.${S.c}` !== start || sheetOpen() || sel.size) return;
+    dx = 0;
     if (reduced()) { await turn(d); text.animate([{opacity: 0}, {opacity: 1}], {duration: 160, easing: 'ease-out'}); return; }
     const out = text.animate([{transform: `translate3d(${dx}px,0,0)`, opacity: 1}, {transform: `translate3d(${-d * 100}%,0,0)`, opacity: 0}], {duration: 130, easing: EASE, fill: 'forwards'});
     await out.finished.catch(() => {});
@@ -1089,7 +1094,9 @@ function bind() {
   // maniglia: tocco espande, trascinamento su espande, trascinamento giù chiude
   const grab = $('act-grab');
   let y0 = null;
-  grab.addEventListener('pointerdown', e => { y0 = e.clientY; grab.setPointerCapture(e.pointerId); });
+  grab.addEventListener('pointerdown', e => { if (!e.isPrimary || e.button > 0) return; y0 = e.clientY; grab.setPointerCapture(e.pointerId); });
+  grab.addEventListener('pointercancel', () => { y0 = null; });
+  grab.addEventListener('lostpointercapture', () => { y0 = null; });
   grab.addEventListener('pointerup', e => {
     if (y0 === null) return;
     const dy = e.clientY - y0; y0 = null;
