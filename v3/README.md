@@ -7,3 +7,5 @@ The /v3/ route is a new application shell. v2 remains unchanged; note records, b
 - Existing vector atlas and twelve historical plates integrated within v3; remote terrain tiles require a connection.
 - Offline download manager for public translations, section headings and study datasets, separate RV2020 download through user's private Google service, original language download. Daily local backup snapshots (14 retained), export and additive import; no credentials in exports.
 - Browser smoke tests on Chromium and WebKit, source-format tests. These tests must run before a stable release. v3 remains a preview; no claim of physical iPhone testing.
+
+Preview 6: direct Google setup/validation, private device link, live sync state, conflict resolution and rejected-note access; local backup recovery as non-overwriting copies, reading preferences in export.
