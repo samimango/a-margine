@@ -161,22 +161,38 @@ function listPage() {
     body.append(input, results);
     body.append(lists);
     const open = (page) => () => push(page);
-    lists.append(
-      group('Atlante', [
-        li('Atlante tradizionale', 'Dodici tavole, con zoom', open(tavolePage())),
-        li('Atlante interattivo', 'Luoghi sulla mappa', open(mappaPage(null))),
-      ]),
-      group('Persone e luoghi', [
-        li('Luoghi', 'Dove accadono le cose', open(luoghiPage())),
-        li('Personaggi', 'Chi è chi', open(personaggiPage())),
-      ]),
-      group('Misure', [
-        li('Misure e monete', 'Con convertitore', open(misurePage())),
-      ]),
-      group('Libri', [
-        li('Contesto dei libri', 'Autore, periodo, tema', open(libriPage())),
-        ...(VOCI_IN_PREPARAZIONE.dizionario ? [li('Dizionario biblico', 'In preparazione', open(dizionarioPage()))] : []),
-      ]));
+    const recent = dati.recents()[0];
+    if (recent) lists.append(h('section', {class: 'st-recent'}, h('p', {class: 'st-group-l', text: 'Riprendi lo studio'}), li(recent.title, 'Ultimo approfondimento', () => openEntry(recent.kind, recent.id))));
+    const tile = (title, subtitle, page, symbol, color) => {
+      const item = li(title, subtitle, open(page));
+      item.classList.add('st-tool');
+      const glyph = h('span', {class: 'st-tool-icon', style: {color}, 'aria-hidden': 'true'});
+      item.prepend(glyph);
+      return item;
+    };
+    const symbols = {
+      atlas: '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>',
+      map: '<circle cx="12" cy="10" r="2.5"/><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0z"/>',
+      pin: '<circle cx="12" cy="9" r="2"/><path d="M19 9c0 5-7 12-7 12S5 14 5 9a7 7 0 1 1 14 0z"/>',
+      people: '<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5v2"/>',
+      scale: '<path d="M12 3v18M5 21h14M3 7h18M6 7l-4 8h8zM18 7l-4 8h8z"/>',
+      book: '<path d="M12 6c-3-3-7-3-10-2v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2zM12 6v15"/>'
+    };
+    const tiles = [
+      ['Atlante tradizionale', 'Dodici tavole, con zoom', tavolePage(), 'atlas', '#267BFF'],
+      ['Atlante interattivo', 'Luoghi sulla mappa', mappaPage(null), 'map', '#00C974'],
+      ['Luoghi', 'Dove accadono le cose', luoghiPage(), 'pin', '#00C974'],
+      ['Personaggi', 'Chi è chi', personaggiPage(), 'people', '#A565FF'],
+      ['Misure e monete', 'Con convertitore', misurePage(), 'scale', '#FFAA00'],
+      ['Contesto dei libri', 'Autore, periodo, tema', libriPage(), 'book', '#FF5376']
+    ];
+    const cards = tiles.map(([title, sub, page, symbol, color]) => {
+      const item = tile(title, sub, page, symbol, color);
+      item.querySelector('.st-tool-icon').innerHTML = '<svg class="svg" viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + symbols[symbol] + '</svg>';
+      return item;
+    });
+    lists.append(h('section', {class: 'st-group'}, h('p', {class: 'st-group-l', text: 'Strumenti di studio'}), h('div', {class: 'st-tool-grid'}, cards)));
+    if (VOCI_IN_PREPARAZIONE.dizionario) lists.append(group('Libri', [li('Dizionario biblico', 'In preparazione', open(dizionarioPage()))]));
   }};
 }
 

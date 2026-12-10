@@ -13,13 +13,15 @@ const LAZY = ['data/measures.json', 'data/places.json', 'data/people.json', ...A
 const CACHE_PREFIX = 'bibbia-studio-';
 /* VERSION: data e ora del rilascio. Va aggiornata a ogni pubblicazione: cambia il nome della cache e i telefoni
    scaricano i file nuovi (l'hash di questo file non basta, perché app.js e gli altri moduli cambiano da soli). */
-const VERSION = '2026-12-09-1';
+const VERSION = '2026-12-10-1';
 const version = () => CACHE_PREFIX + VERSION;
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
-    await self.skipWaiting();                                   // il nuovo worker non attende la chiusura delle schede
     const cache = await caches.open(version());
-    await Promise.allSettled([...SHELL, ...LAZY].map(u => cache.add(new Request(u, {cache: 'reload'}))));
+    // Il guscio è atomico: se manca una risorsa essenziale, resta attivo il vecchio worker.
+    await cache.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})));
+    await Promise.allSettled(LAZY.map(u => cache.add(new Request(u, {cache: 'reload'}))));
+    await self.skipWaiting();
   })());
 });
 self.addEventListener('activate', e => {
