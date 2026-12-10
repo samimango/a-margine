@@ -355,17 +355,17 @@ function trackScroll() {
   cancelAnimationFrame(trackRaf);
   trackRaf = requestAnimationFrame(() => {
     const probe = TOP_PAD;
-    let sec = null;
-    for (const s of $('text').querySelectorAll('.chap')) { if (s.getBoundingClientRect().top <= probe + 20) sec = s; else break; }
-    if (sec) {
-      const b = +sec.dataset.b, c = +sec.dataset.c;
+    let chapterEl = null;
+    for (const s of $('text').querySelectorAll('.chap')) { if (s.getBoundingClientRect().top <= probe + 20) chapterEl = s; else break; }
+    if (chapterEl) {
+      const b = +chapterEl.dataset.b, c = +chapterEl.dataset.c;
       if (b !== S.b || c !== S.c) {
         S.b = b; S.c = c; updateRef();
-        if (!sec.classList.contains('chap-missing') && !readSections.has(b + '.' + c)) { readSections.add(b + '.' + c); notes.markRead(b, c); notes.addRecent(b, c); remember(b, c); }
+        if (!chapterEl.classList.contains('chap-missing') && !readSections.has(b + '.' + c)) { readSections.add(b + '.' + c); notes.markRead(b, c); notes.addRecent(b, c); remember(b, c); }
       }
     }
     const v = topVerse();
-    if (v && sec && !sec.classList.contains('chap-missing')) S.v = Number(v.dataset.n);
+    if (v && chapterEl && !chapterEl.classList.contains('chap-missing')) S.v = Number(v.dataset.n);
     clearTimeout(posTimer);
     posTimer = setTimeout(() => { savePos(); if (userGesture && sec === 'bibbia') markRead(); }, 350);
     if (cont()) maybeMore();
@@ -1180,7 +1180,7 @@ async function showSection(name, params) {
   // le sezioni pronte; una sezione in arrivo si aggiunge qui quando il suo file è sul sito
   const mod = SECTION_READY.has(name) ? await import('./sections/' + name + '.js').catch(err => { console.error('sezione ' + name, err); return null; }) : null;
   if (seq !== secSeq) return;
-  if (mod) { mod.mount(pane, ctx, params); window.scrollTo(0, params ? 0 : (secY[name] ?? 0)); return; }
+  if (mod) { pane.classList.remove('sec-cerca', 'sec-quaderno', 'sec'); mod.mount(pane, ctx, params); window.scrollTo(0, params ? 0 : (secY[name] ?? 0)); return; }
   window.scrollTo(0, 0);
   const wrap = document.createElement('div'); wrap.className = 'st-root';
   const t = document.createElement('h1'); t.className = 'st-h1'; t.textContent = SECTION_LABEL[name] || name;
@@ -1193,6 +1193,7 @@ async function showSection(name, params) {
 const ctx = {
   openRef: (b, c, v = 1) => openFromSection(b, c, v),
   openNote: id => {
+    if (id.startsWith('free.')) { editor.open({id, b: null, c: null, from: 1, to: 1}); return; }
     const [b, c, f] = id.split('.').map(Number), [, t] = notes.bounds(id);
     showSection('bibbia');
     go(b, c, f).then(() => editor.open({id, b, c, from: f, to: t}));

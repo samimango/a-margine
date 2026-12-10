@@ -136,3 +136,15 @@ html[data-theme="dark"] .v.flash { background: rgba(123, 151, 200, .26); }
   .lib-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
   .panel.top .pk-top { padding-top: 10px; }
 }
+
+
+/* Clear hierarchy in search and notebook, with native sized touch targets. */
+.sec-title { letter-spacing:-.035em; }
+.sec-search { border-radius:14px; }
+.sec-filter { min-width:44px; min-height:44px; }
+.sec-ref { color:var(--accent-text); }
+.sec-snip { font-size:17px; line-height:1.6; }
+.q-title { font-family:var(--face, Georgia, serif); font-size:18px; font-weight:600; }
+.q-snip { font-size:16px; line-height:1.55; }
+.q-add { min-width:44px; min-height:44px; }
+.editor .ed-text { line-height:1.75; }

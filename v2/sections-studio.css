@@ -151,3 +151,36 @@
   .st-entry-title { font-size: 40px; }
   .hm-title { font-size: 40px; }
 }
+
+
+/* Home: editorial hierarchy and a single compact settings entry. */
+.hm-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding: 8px 0 4px; }
+.hm-settings-btn { display:grid; place-items:center; width:44px; height:44px; flex:none; border-radius:50%; background:var(--chip); color:var(--ink); }
+.hm-title, .st-h1, .st-entry-title { letter-spacing:-.035em; }
+.hm-sec { margin-top:26px; }
+.hm-sec-t, .st-group-l { font-size:15px; font-weight:650; color:var(--ink); margin-left:0; }
+.hm-resume { position:relative; padding:22px 20px 18px; border-radius:18px; overflow:hidden; }
+.hm-resume::before { content:''; position:absolute; top:0; left:20px; width:32px; height:3px; background:var(--accent-text); border-radius:0 0 3px 3px; }
+.hm-resume-t { font-size:clamp(28px, 8vw, 38px); font-weight:400; letter-spacing:-.03em; }
+.hm-resume-v { font-size:18px; line-height:1.55; }
+.hm-resume-foot { display:flex; align-items:center; gap:16px; margin-top:12px; }
+.hm-resume-progress { flex:1; min-width:0; }
+.hm-resume-arrow { flex:none; width:40px; height:40px; display:grid; place-items:center; border-radius:50%; background:var(--accent-text); color:var(--accent-ink); }
+.hm .hm-resume-arrow .chev { margin:0; color:inherit; width:9px; height:9px; }
+.hm-row { min-height:56px; }
+.hm-syncrow { min-height:44px; }
+.hm-covers { scroll-snap-type:x proximity; }
+.hm-cov { scroll-snap-align:start; }
+.st-tool-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.st-tool.st-li { position:relative; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:12px; min-height:116px; border:1px solid var(--line); border-radius:14px; padding:15px; background:var(--panel); }
+.st-tool .st-li-main { flex:0; width:100%; }
+.st-tool .st-li-t { font-size:15px; font-weight:650; }
+.st-tool .st-li-s { font-size:12px; white-space:normal; }
+.st-tool .chev { position:absolute; right:14px; top:21px; }
+.st-tool-icon { height:29px; display:grid; place-items:center; }
+.st-recent { margin-top:20px; }
+.st-recent .st-li { border:1px solid var(--line); border-radius:16px; background:var(--panel); padding:16px; }
+.st-recent .st-li-t { font-family:var(--face, Georgia, serif); font-size:23px; }
+@media (min-width: 1200px) { .st-tool-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width: 340px) { .st-tool.st-li { padding:12px; } }
+@media (hover:hover) { .st-tool:hover, .hm-settings-btn:hover { background:var(--chip); } }

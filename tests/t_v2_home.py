@@ -92,16 +92,19 @@ def test_home_libreria_e_tutti_i_libri(env, dev):
 @test()
 def test_home_impostazioni_e_approfondimenti(env, dev):
     pg = start_home(env, dev, configured=False)
-    check('Non collegato' in text_of(pg, '#pane .hm-group'), 'account: non collegato')
     check('Nessuna meditazione ancora' in pg.inner_text('#pane'), 'senza meditazioni, messaggio sobrio')
     check('compaiono qui' in pg.inner_text('#pane'), 'senza approfondimenti, messaggio sobrio')
-    pg.click('#pane .hm-row:has-text("Tema")')
+    pg.click('#pane .hm-settings-btn')
+    pg.wait_for_selector('#sheet .hm-group')
+    check('Non collegato' in text_of(pg, '#sheet .hm-group'), 'account: non collegato')
+    pg.click('#sheet .hm-row:has-text("Tema")')
     pg.wait_for_selector('.sheet .seg')
     pg.click('.sheet .seg button:has-text("Scuro")')
     pg.wait_for_timeout(150)
     eq(pg.evaluate('document.documentElement.dataset.theme'), 'dark', 'il tema si cambia dal foglio')
     pg.keyboard.press('Escape')
-    pg.click('#pane .hm-row:has-text("Account Google")')
+    pg.click('#pane .hm-settings-btn')
+    pg.click('#sheet .hm-row:has-text("Account Google")')
     pg.wait_for_selector('.sheet .connect')
     check(pg.is_visible('.sheet .connect'), 'collegamento Google dal Home')
     pg.keyboard.press('Escape')
@@ -120,3 +123,17 @@ def test_home_ultimi_approfondimenti(env, dev):
     pg.evaluate('[...document.querySelectorAll("#pane .hm-row")].find(r=>r.innerText.includes("Adamo"))?.click()')
     pg.wait_for_selector('#pane .st-entry-title', state='visible')
     eq(pg.inner_text('#pane .st-entry-title'), 'Adamo', 'tocco riapre la scheda in Studio')
+
+
+@test()
+def test_home_meditazione_contestuale_e_impostazioni_separate(env, dev):
+    now = int(time.time() * 1000)
+    pg = start_home(env, dev, storage={
+        'margine.pos': '[44,8,28]',
+        'margine.nota.42.1.1.1.aaa': json.dumps({'note': 'Recente Giovanni', 't': now}),
+        'margine.nota.44.8.28.28.bbb': json.dumps({'note': 'Contestuale Romani', 't': now - 10000}),
+    })
+    eq(pg.inner_text('#pane .hm-sec:nth-of-type(2) .hm-row-t').splitlines()[0], 'Romani 8,28', 'prima la meditazione del libro in lettura')
+    eq(pg.locator('#pane .hm-row:has-text("Account Google")').count(), 0, 'le impostazioni non occupano la Home')
+    pg.click('#pane .hm-settings-btn')
+    pg.wait_for_selector('#sheet .hm-row:has-text("Account Google")')
