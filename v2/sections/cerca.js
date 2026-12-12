@@ -344,6 +344,7 @@ export function mount(el, ctx) {
   drawScope();
   drawPills();
   renderEmpty();
-  /* se la sezione cambia da fuori, lo stato vuoto resta corretto */
-  return {unmount() { clearTimeout(timer); st.run++; }};
+  /* tornando a Cerca si ritrovano il testo e i filtri di prima (senza aprire la tastiera) */
+  if (savedSearch?.query) { input.value = savedSearch.query; filterBtn.classList.toggle('on', st.notes); run(); }
+  return {unmount() { clearTimeout(timer); st.run++; savedSearch = {query: input.value, filters: {tab: st.tab, testament: st.testament, book: st.book, notes: st.notes}}; }};
 }

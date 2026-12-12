@@ -33,12 +33,13 @@ export function mount(el, c, params) {
 }
 
 /* ---------- pila delle pagine ---------- */
-function push(page) { const cur = stack[stack.length - 1]; if (cur) cur.y = window.scrollY; stack.push(page); window.scrollTo(0, 0); draw(); }
+function rememberPage() { const page = stack[stack.length - 1]; if (page) page.y = window.scrollY; }
+function push(page) { const cur = stack[stack.length - 1]; if (cur) cur.y = window.scrollY; stack.push(page); window.scrollTo(0, 0); draw('forward'); }
 function pop() {
   const p = stack.pop();
   p?.dispose?.();
   if (!stack.length) stack = [listPage()];
-  draw();
+  draw('back');
   const top = stack[stack.length - 1];
   window.scrollTo(0, top.y || 0);        // si torna dove si era (le liste caricate dopo si riallineano da sole: vedi libreriaPage)
 }

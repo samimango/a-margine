@@ -456,7 +456,7 @@ def test_v2_studio_push_e_bordo_sinistro(env, dev):
     pg = v2(env, dev)
     pg.click('#tabs [data-sec="studio"]'); pg.wait_for_selector('#pane .st-li'); settle(pg)
     pg.click('#pane .st-li >> nth=0'); pg.wait_for_selector('#pane .st-back')
-    check(pg.evaluate('document.querySelector("#pane .st-body").classList.contains("pg-push")'), 'la scheda entra con lo scorrimento in avanti')
+    check(pg.evaluate('document.querySelector("#pane .st-body").classList.contains("st-enter-forward")'), 'la scheda entra con lo scorrimento in avanti')
     settle(pg)
     pg.mouse.move(6, 400); pg.mouse.down()                    # bordo sinistro verso destra: indietro
     for i in range(1, 21): pg.mouse.move(6 + i * 12, 400)

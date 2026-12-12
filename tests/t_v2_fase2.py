@@ -249,3 +249,12 @@ def test_f2_guscio_offline_contiene_tutti_i_moduli(env, dev):
             rel = (f.parent / (imp[0] or imp[1])).resolve().relative_to(root.resolve()).as_posix()
             if rel not in shell: missing.append(rel)
     eq(sorted(set(missing)), [], 'moduli importati ma non nel guscio')
+
+
+@test('phone')
+def test_f2_avvio_non_perde_la_posizione_di_lettura(env, dev):
+    """Aprendo l'app sulla Home la posizione salvata (Luca 3,7) resta quella: non torna a Giovanni 1,1"""
+    pg = env.new(dev, url='/v2/', wait=None, storage={'margine.pos': '[41,3,7]'})
+    pg.wait_for_selector('#pane .hm-resume', state='attached'); pg.wait_for_timeout(600)
+    eq(lsj(pg, 'margine.pos', None), [41, 3, 7], 'margine.pos intatta dopo l\'avvio')
+    check('Luca 3,7' in pg.inner_text('#pane .hm-resume'), '«Riprendi» mostra Luca 3,7: ' + pg.inner_text('#pane .hm-resume')[:40])

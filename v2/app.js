@@ -1054,7 +1054,6 @@ function bind() {
   $('btn-aa').addEventListener('click', openAa);
   $('btn-hist').addEventListener('click', openHistory);
   $('btn-trans').addEventListener('click', () => tr.openTrans(transChanged));
-  $('act-close').addEventListener('click', clearSel);
   $('btn-prev').addEventListener('click', () => turn(-1));
   $('btn-next').addEventListener('click', () => turn(1));
   $('back').addEventListener('click', () => { if (returnTo) { const r = returnTo; hideBack(); go(r.b, r.c, r.v); } });
@@ -1380,10 +1379,11 @@ async function start() {
   applyLook();
   paintConn();
   // ultima lettura da meno di 20 minuti (avvio a freddo o ricarica): si riapre il lettore, altrimenti la Home
-  if (!recentlyRead()) showSection('home');
-  await parole.ensure();
+  // la posizione salvata si legge PRIMA di aprire la Home: uscendo dal lettore showSection salva S, e S deve già essere quella vera
   const [b, c, v] = notes.pos();
   S.b = b; S.c = c; S.v = v;
+  if (!recentlyRead()) showSection('home');
+  await parole.ensure();
   await go(b, c, v, {restore: true});
   // Warm modules, not datasets: no additional Bible requests or data writes.
   const warm = () => { for (const name of SECTION_READY) sectionModule(name); };

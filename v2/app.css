@@ -616,3 +616,12 @@ html[data-theme="dark"] .bk-cover { box-shadow: 0 0 0 .5px rgba(255, 255, 255, .
 @media (max-width: 899px) { .dots { margin-left: -8px; margin-right: -8px; width: auto; max-width: none; } }
 .tabs .tl { font-size: 11px; }
 .actions { max-height: min(72vh, calc(100dvh - 264px)); }
+
+/* ---- Unione con la v2 del 10 dicembre: elementi nuovi nello stile del redesign ---- */
+.reader-leading { display: flex; align-items: center; min-width: 0; }
+.reader-leading .ic { width: 40px; height: var(--hit); }
+.pane-loading { color: var(--dim); font-size: var(--fs-sec); padding: var(--s6, 24px) 0; }
+.act-top { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.act-top .grab-btn { width: 64px; }
+.act-top .act-cancel { justify-self: end; }
+.act-ref { min-width: 0; padding-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); font-weight: 600; color: var(--dim); }
