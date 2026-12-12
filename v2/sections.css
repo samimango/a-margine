@@ -152,3 +152,22 @@ html[data-theme="dark"] .v.flash { background: rgba(255, 245, 225, .12); }
   .lib-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
   .panel.top .pk-top { padding-top: 10px; }
 }
+
+/* ---- Rifinitura finale · Cerca e Quaderno ---- */
+.sec-search:focus-within { box-shadow: 0 0 0 2px var(--accent-text); }
+.sec-input::-webkit-search-cancel-button, .q-search::-webkit-search-cancel-button, .st-input::-webkit-search-cancel-button, .pk-input::-webkit-search-cancel-button {
+  -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin-left: 6px; border-radius: 50%; cursor: pointer; background: var(--faint);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath fill-rule='evenodd' d='M9 0a9 9 0 1 0 0 18A9 9 0 0 0 9 0Zm3.5 11.4-1.1 1.1L9 10.1l-2.4 2.4-1.1-1.1L7.9 9 5.5 6.6l1.1-1.1L9 7.9l2.4-2.4 1.1 1.1L10.1 9l2.4 2.4Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath fill-rule='evenodd' d='M9 0a9 9 0 1 0 0 18A9 9 0 0 0 9 0Zm3.5 11.4-1.1 1.1L9 10.1l-2.4 2.4-1.1-1.1L7.9 9 5.5 6.6l1.1-1.1L9 7.9l2.4-2.4 1.1 1.1L10.1 9l2.4 2.4Z'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* risultati: ogni libro è una carta, con l'intestazione dentro */
+.sec-grp { margin: 0 0 var(--s3); border-radius: var(--r-card); background: var(--panel); box-shadow: var(--shadow-1); overflow: hidden; }
+.sec-grp .sec-gh { margin: 0; padding: 0 var(--s4); min-height: 48px; border-radius: 0; background: none; font-size: var(--fs-body); }
+.sec-grp .sec-gh[aria-expanded="true"] { box-shadow: 0 .5px 0 var(--line); }
+.sec-grp .sec-row { background: none; }
+.sec-grp .sec-ref-l .sec-row-ic { display: none; }
+.sec-grp .sec-ref { font-size: var(--fs-note); font-weight: 600; color: var(--dim); }
+.sec-status { margin: var(--s3) 4px var(--s2); font-size: var(--fs-note); color: var(--dim); }
+/* Quaderno: il colore sta nella riga dei dettagli, non davanti al titolo */
+.q-item .q-meta { display: flex; align-items: center; gap: 6px; }
+.q-item .q-row .q-meta .dot { position: static; flex: none; width: 9px; height: 9px; min-width: 9px; margin: 0; }
+.q-item .q-row { padding-left: var(--s4); }

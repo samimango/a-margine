@@ -132,7 +132,12 @@ async function copyText() {
 async function askDelete() {
   if (!cur) return;
   const ok = await confirmDialog({title: 'Elimina questa meditazione?', text: 'Il testo verrà eliminato e non si può recuperare.'});
-  if (!ok || !cur) return;
+  if (!cur) return;
+  if (!ok) {
+    /* «Annulla» su un testo svuotato: torna l'ultimo testo salvato, così niente si perde */
+    if (!ui.ta.value.trim() && cur.good.trim()) { ui.ta.value = cur.good; ui.status.textContent = 'Salvato'; paintState(cur.good); toast('Testo ripristinato'); }
+    return;
+  }
   if (cur.id) notes.saveNote(cur.id, {note: ''}, true);
   cur.id = null; cur.good = '';
   ui.ta.value = '';

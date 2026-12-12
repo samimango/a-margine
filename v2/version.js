@@ -1,8 +1,14 @@
 /* Novità dell'ultimo rilascio (la versione stessa si legge dal nome della cache in sw.js: una sola fonte).
    Va aggiornato a ogni pubblicazione insieme a VERSION in sw.js. */
 export const NOTES = [
-  'Riprendi: se riapri entro 20 minuti torni al capitolo e al versetto dove eri; in Home «Riprendi» mostra il versetto.',
-  'Barra del versetto: Evidenzia, Nota, Copia e Altro (segnalibro e condividi dentro Altro).',
+  'Nuovo aspetto: icone ridisegnate, liste e fogli in stile iOS, un solo colore d’accento, titoli grandi, tema scuro rivisto.',
+  'Versetto: i cinque colori sono subito in vista con il loro significato; sotto, Nota, Copia e Altro. «Annulla» chiude la selezione.',
+  'Scrivere: editor nuovo con il versetto citato in cima, barra di formattazione sopra la tastiera, «Copia testo» ed «Elimina» nel menu. Un testo svuotato non viene più cancellato senza chiedere.',
+  'Quaderno: ricerca tra le meditazioni, anteprima di due righe, eliminazione con conferma.',
+  'Home: copertine con il nome del libro e un colore per gruppo, «Riprendi» in evidenza.',
+  'Studio: tavole dell’atlante già ingrandite, elenco con miniature leggere, mappa più bassa per scorrere la pagina, crediti dei luoghi sotto la mappa. La ricerca resta quando torni indietro.',
+  'Lettore: un capitolo non ancora scaricato non mostra più testo di esempio; frecce dei capitoli più piccole; numeri dei versetti più leggibili.',
+  'Riprendi: se riapri entro 20 minuti torni al capitolo e al versetto dove eri.',
   'Google: «Incolla dagli appunti» per collegarti con un solo gesto, «Copia link di collegamento» dal dispositivo già collegato, stato di sincronizzazione sempre in Home.',
   'Cerca: filtri Antico/Nuovo Testamento e per libro, risultati raggruppati per libro.',
   'Bibbia offline: riscarica solo i capitoli senza titoli aggiornati, riprende da sola quando torna la rete.',

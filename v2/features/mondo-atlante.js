@@ -1,5 +1,5 @@
 /* Atlante biblico: dodici tavole di Biblica (open maps, CC BY-SA 4.0), tradotte e adattate in italiano.
-   Le immagini sono in img/atlante/<id>.webp (1800 px). Qui: elenco con miniature e vista a schermo intero
+   Le immagini sono in img/atlante/<id>.webp (1800 px), le miniature in img/atlante/thumb/. Qui: elenco con miniature e vista a schermo intero
    (pizzico per ingrandire, trascinamento, doppio tocco, pulsante «Tutta»). Nessun righello.
    Il modulo non tocca il DOM all'import: si carica in modo pigro da mondo.js. */
 
@@ -23,6 +23,7 @@ const TAVOLE = [
 
 const MAX = 5;                                   // ingrandimento massimo
 const url = id => new URL(`../img/atlante/${id}.webp`, import.meta.url).href;
+const thumb = id => new URL(`../img/atlante/thumb/${id}.webp`, import.meta.url).href;   // miniature da 288 px per l'elenco (pochi KB ciascuna)
 const el = (tag, cls, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -36,7 +37,7 @@ const txt = s => document.createTextNode(s);
 export function elencoTavole({onOpen} = {}) {
   const rows = el('div', 'rows f-atl-rows');
   TAVOLE.forEach((tv, i) => {
-    const img = el('img', '', {src: url(tv.id), alt: '', loading: 'lazy', decoding: 'async'});
+    const img = el('img', '', {src: thumb(tv.id), alt: '', loading: 'lazy', decoding: 'async', width: '72', height: '54'});
     const btn = el('button', 'row f-atl-row', {type: 'button', 'data-id': tv.id},
       el('span', 'f-atl-thumb', {}, img),
       el('span', 'row-main', {}, el('b', '', {}, txt(`${i + 1}. ${tv.titolo}`)), el('small', '', {}, txt(tv.sottotitolo))));
@@ -61,6 +62,8 @@ export function apriTavola(container, id) {
   const bar = el('div', 'f-atl-bar', {}, bTutta, bMeno, bPiu);
   const attr = el('p', 'f-atl-attrib', {}, txt(ATTRIBUZIONE));
   const head = el('div', 'f-atl-head', {}, el('h3', 'f-atl-title', {}, txt(tv.titolo)), el('p', 'f-atl-sub', {}, txt(tv.sottotitolo)));
+  const hint = el('p', 'f-atl-hint', {role: 'status'}, txt('Pizzica per ingrandire'));
+  stage.append(hint);
   const frame = el('div', 'f-atl-frame', {}, stage, bar, attr);
   container.replaceChildren(el('div', 'f-atl-tv', {}, head, frame, fail));
 
@@ -88,7 +91,9 @@ export function apriTavola(container, id) {
   const dist = () => { const [a, b] = [...st.pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   const mid = () => { const [a, b] = [...st.pts.values()]; return [(a.x + b.x) / 2, (a.y + b.y) / 2]; };
 
+  const dropHint = () => { if (hint.isConnected) { hint.classList.add('gone'); setTimeout(() => hint.remove(), 260); } };
   const onDown = e => {
+    dropHint();
     stage.setPointerCapture?.(e.pointerId);
     st.pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
     if (st.pts.size === 1) { st.down = {x: e.clientX, y: e.clientY, t: performance.now(), moved: false}; st.pinch = null; }
@@ -126,19 +131,22 @@ export function apriTavola(container, id) {
   stage.addEventListener('pointermove', onMove);
   stage.addEventListener('pointerup', onUp);
   stage.addEventListener('pointercancel', onUp);
-  stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, st.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, {passive: false});
-  bTutta.addEventListener('click', fit);
-  bMeno.addEventListener('click', () => stepZoom(1 / 1.5));
-  bPiu.addEventListener('click', () => stepZoom(1.5));
+  stage.addEventListener('wheel', e => { dropHint(); e.preventDefault(); zoomAt(e.clientX, e.clientY, st.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, {passive: false});
+  bTutta.addEventListener('click', () => { dropHint(); fit(); });
+  bMeno.addEventListener('click', () => { dropHint(); stepZoom(1 / 1.5); });
+  bPiu.addEventListener('click', () => { dropHint(); stepZoom(1.5); });
   img.addEventListener('error', () => { fail.hidden = false; });
 
   /* la larghezza piena dà l'altezza della tavola, secondo le proporzioni dell'immagine */
   const resize = () => {
     const ratio = img.naturalWidth ? img.naturalHeight / img.naturalWidth : 0.75;
     stage.style.height = Math.round(stage.clientWidth * ratio) + 'px';
+    if (!opened && img.naturalWidth) { opened = true; st.s = 2; st.x = W() * (1 - 2) / 2; st.y = Hh() * (1 - 2) / 2; }   // si apre a 2x, centrata
     apply();
   };
+  let opened = false;
   img.addEventListener('load', resize);
+  if (img.complete && img.naturalWidth) resize();
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
   ro?.observe(stage);
   resize();

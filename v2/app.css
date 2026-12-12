@@ -591,3 +591,28 @@ html[data-theme="dark"] .q-danger { color: #ff6b61; }
 html[data-theme="dark"] .bk-cover { box-shadow: 0 0 0 .5px rgba(255, 255, 255, .12); }
 .lib-tile .bk-cover { width: 84px; height: 118px; }
 .lib-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+
+/* ================= Rifinitura finale ================= */
+/* Barra azioni del versetto: colori sempre in vista (disco + significato), poi tre azioni affiancate */
+.act-top { min-height: 36px; }
+.act-top .grab-btn { min-height: 36px; }
+.act-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); padding: 0 4px 4px; }
+.act { min-height: 48px; flex-direction: row; gap: 8px; border-radius: 12px; background: var(--chip); font-size: var(--fs-sec); font-weight: 500; }
+.act .ico { width: auto; height: auto; border-radius: 0; background: none; }
+.act .ico svg { width: 20px; height: 20px; }
+.act[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text); }
+.act[aria-expanded="true"] .ico { color: var(--accent-text); }
+.dots { justify-content: space-between; gap: 0; padding: 0 2px 10px; }
+#dots .dot { flex: 1 1 0; width: auto; min-width: 0; height: 60px; gap: 6px; }
+#dots .dot .dd { width: 32px; height: 32px; }
+#dots .dot .dn { max-width: 100%; padding: 0 2px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dots .dot.on .dd { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ink); }
+/* Prec./Succ.: cerchi compatti negli angoli, non coprono il testo */
+.turn button { width: var(--hit); min-width: var(--hit); padding: 0; justify-content: center; }
+.turn .tl { display: none; }
+.turn .chev { width: 9px; height: 9px; }
+.turn #btn-next .chev { transform: rotate(-45deg) translate(-1px, -1px); }
+#dots .dot .dn { font-size: 10.5px; padding: 0; letter-spacing: -.01em; }
+@media (max-width: 899px) { .dots { margin-left: -8px; margin-right: -8px; width: auto; max-width: none; } }
+.tabs .tl { font-size: 11px; }
+.actions { max-height: min(72vh, calc(100dvh - 264px)); }

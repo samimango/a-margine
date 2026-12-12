@@ -114,7 +114,7 @@ function library(ctx) {
   const strip = h('div', {class: 'hm-covers'});
   for (let b = 0; b < names.length; b++) {
     strip.append(h('button', {class: 'hm-cov', type: 'button', 'aria-label': names[b], on: {click: () => ctx.openRef(b, 1, 1)}},
-      bookCover(b), h('span', {class: 'hm-cov-n', text: names[b]})));
+      bookCover(b)));
   }
   const allIc = h('span', {class: 'hm-all-ic', 'aria-hidden': 'true'});
   setIcon(allIc, 'list', 18);

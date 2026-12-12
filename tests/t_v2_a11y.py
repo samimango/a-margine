@@ -33,7 +33,7 @@ def test_a11y_worker_vecchia_app_non_cancella_cache_v2(env, dev):
         check(v2name in after, 'la cache di /v2/ è stata cancellata: ' + str(list(after)))
         check(after[v2name] >= before[v2name] * 0.9, f'file in cache di /v2/: {before[v2name]} → {after[v2name]}')
         c.set_offline(True)
-        pg.goto(root + 'v2/'); pg.wait_for_selector('#tabs'); pg.wait_for_selector('#text .v', state='attached')
+        pg.goto(root + 'v2/'); pg.wait_for_selector('#tabs'); pg.wait_for_selector('#text .v, #text .missing', state='attached')
         check(pg.evaluate('!!document.querySelector("#tabs [data-sec=bibbia]")'), '/v2/ si riapre senza rete')
         c.set_offline(False)
     finally: srv.shutdown(); srv.server_close()

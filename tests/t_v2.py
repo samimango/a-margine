@@ -20,9 +20,10 @@ def start(env, dev, **kw):
     """Apre la v2 sul lettore: all'avvio si apre la Home, quindi si tocca Bibbia (un tocco)"""
     kw.pop('wait', None)
     pg = env.new(dev, wait=None, **kw)
-    pg.wait_for_selector('#text .v', state='attached')
+    # un capitolo non raggiungibile (rete assente, niente in cache) mostra l'avviso «.missing», mai testo di esempio
+    pg.wait_for_selector('#text .v, #text .missing', state='attached')
     pg.click('#tabs [data-sec="bibbia"]')
-    pg.wait_for_selector('#text .v')
+    pg.wait_for_selector('#text .v, #text .missing')
     pg.wait_for_timeout(250)
     return pg
 
@@ -75,7 +76,7 @@ def test_v2_colore_meditazione_segnalibro_e_vecchia_app(env, dev):
     tap_verse(pg, 1); tap_verse(pg, 2)
     eq(selected(pg), [1, 2], 'due versetti selezionati')
     check(pg.is_visible('#actions'), 'barra azioni visibile')
-    pg.click('#act-hl'); pg.click('#dots .dot.k1')            # Evidenzia mostra i colori; colore 2 («Blu»)
+    pg.click('#dots .dot.k1')            # i colori sono già in vista; colore 2 («Blu»)
     pg.wait_for_timeout(150)
     eq(lsj(pg, 'margine.nota.42.1.1', {}).get('color'), 1, 'colore salvato con la chiave della vecchia app')
     eq(lsj(pg, 'margine.nota.42.1.2', {}).get('color'), 1, 'colore del secondo versetto')
@@ -309,7 +310,7 @@ def test_v2_selezione_barra_azioni_a_colonne(env, dev):
     check(pg.is_hidden('#tabs'), 'la barra delle sezioni lascia il posto alla selezione')
     eq(pg.inner_text('#act-med').strip().split('\n')[-1], 'Nota', 'etichetta «Nota»')
     widths = pg.evaluate('[...document.querySelectorAll(".act-row .act")].map(e=>e.getBoundingClientRect().width)')
-    check(len(widths) == 4 and max(widths) - min(widths) < 1.5, 'quattro colonne uguali: ' + str(widths))
+    check(len(widths) == 3 and max(widths) - min(widths) < 1.5, 'tre colonne uguali: ' + str(widths))
 
 
 # ---- PC e allineamento ----

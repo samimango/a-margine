@@ -99,15 +99,15 @@ def test_riprendi_un_tocco_apre_il_versetto(env, dev):
 
 # ---- Barra del versetto: riga fissa + «Altro» ----
 
-FIXED = ['act-hl', 'act-med', 'act-copy', 'act-altro']
+FIXED = ['act-med', 'act-copy', 'act-altro']
 
 @test()
-def test_barra_riga_fissa_con_quattro_azioni(env, dev):
+def test_barra_riga_fissa_con_tre_azioni(env, dev):
     pg = base.v2(env, dev)
     base.tap_verse(pg, 1)
     check(pg.is_visible('#actions'), 'barra visibile con un versetto')
     ids = pg.evaluate('[...document.querySelectorAll(".act-row > button")].map(b => b.id)')
-    eq(ids, FIXED, 'le quattro azioni in ordine')
+    eq(ids, FIXED, 'le tre azioni in ordine')
     for i in FIXED:
         b = box(pg, '#' + i)
         check(b['w'] >= 44 and b['h'] >= 44, f'{i} tocco di almeno 44 px: {b}')
@@ -161,18 +161,23 @@ def test_barra_non_copre_il_versetto_selezionato(env, dev):
 
 
 @test()
-def test_barra_evidenzia_mostra_i_colori(env, dev):
+def test_barra_colori_sempre_in_vista(env, dev):
+    """I colori stanno sopra le azioni appena si seleziona un versetto: un tocco colora, un altro toglie"""
     pg = base.v2(env, dev)
     base.tap_verse(pg, 2)
-    check(pg.is_hidden('#dots'), 'colori nascosti finché non si tocca Evidenzia')
-    pg.click('#act-hl'); pg.wait_for_timeout(120)
-    check(pg.is_visible('#dots'), 'Evidenzia mostra i colori')
-    eq(pg.get_attribute('#act-hl', 'aria-expanded'), 'true', 'aria-expanded su Evidenzia')
+    check(pg.is_visible('#dots'), 'colori visibili appena c\'è una selezione')
+    check(pg.evaluate('!document.getElementById("act-hl")'), 'niente pulsante «Evidenzia»: i colori sono già lì')
+    labels = pg.evaluate('[...document.querySelectorAll("#dots .dot .dn")].map(e=>e.textContent)')
+    eq(len(labels), 5, 'cinque colori'); check(all(labels), 'ogni colore ha il suo significato scritto sotto: ' + str(labels))
+    for i in range(5):
+        b = box(pg, f'#dots .dot.k{i}'); check(b['w'] >= 44 and b['h'] >= 44, f'colore {i} da almeno 44 px: {b}')
     pg.click('#dots .dot.k2'); pg.wait_for_timeout(120)
     eq(lsj(pg, 'margine.nota.42.1.2', {}).get('color'), 2, 'colore applicato al versetto')
-    check(pg.evaluate('document.getElementById("act-hl").classList.contains("on")'), 'Evidenzia segna i versetti colorati')
-    pg.click('#act-hl'); pg.wait_for_timeout(120)
-    check(pg.is_hidden('#dots'), 'un secondo tocco nasconde i colori')
+    eq(pg.get_attribute('#dots .dot.k2', 'aria-pressed'), 'true', 'il colore attivo è segnato')
+    v = box(pg, '#text .v.sel'); bar = box(pg, '#actions')
+    check(v['b'] <= bar['t'] + 1, f'il versetto resta sopra la barra: {v} {bar}')
+    pg.click('#dots .dot.k2'); pg.wait_for_timeout(120)
+    check(lsj(pg, 'margine.nota.42.1.2', {}).get('color') is None, 'un secondo tocco toglie il colore')
 
 
 @test()
@@ -195,5 +200,5 @@ def test_barra_tastiera(env, dev):
     check(pg.is_visible('#act-more'), 'Invio su Altro apre il pannello (tastiera)')
     pg.focus('#act-altro'); pg.keyboard.press(' '); pg.wait_for_timeout(150)
     check(pg.is_hidden('#act-more'), 'Spazio su Altro chiude il pannello (tastiera)')
-    pg.focus('#act-hl'); pg.keyboard.press('Enter'); pg.wait_for_timeout(120)
-    check(pg.is_visible('#dots'), 'Invio su Evidenzia mostra i colori (tastiera)')
+    pg.focus('#dots .dot.k0'); pg.keyboard.press('Enter'); pg.wait_for_timeout(120)
+    eq(lsj(pg, 'margine.nota.42.1.1', {}).get('color'), 0, 'Invio su un colore lo applica (tastiera)')

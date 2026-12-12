@@ -45,7 +45,8 @@ export function mappa(body, ctx, {luogo} = {}) {
   css('../css/f-mondo.css');
   const box = h('div', {class: 'st-map'});
   const card = h('div', {class: 'st-map-card', 'aria-live': 'polite'});
-  body.append(box, card);
+  const credit = h('p', {class: 'st-map-credit', text: 'Luoghi: OpenBible.info (CC BY 4.0)'});   // riga fissa sotto la mappa
+  body.append(box, credit, card);
   let map = null, gone = false;
   Promise.all([dati.places(), import('../features/mondo-mappa.js')]).then(([places, mod]) => {
     if (gone) return;

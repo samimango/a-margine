@@ -31,13 +31,14 @@ export function mount(el, c, params) {
 }
 
 /* ---------- pila delle pagine ---------- */
-function push(page) { stack.push(page); window.scrollTo(0, 0); draw(); }
+function push(page) { const cur = stack[stack.length - 1]; if (cur) cur.y = window.scrollY; stack.push(page); window.scrollTo(0, 0); draw(); }
 function pop() {
   const p = stack.pop();
   p?.dispose?.();
   if (!stack.length) stack = [listPage()];
-  window.scrollTo(0, 0);
   draw();
+  const top = stack[stack.length - 1];
+  window.scrollTo(0, top.y || 0);        // si torna dove si era (le liste caricate dopo si riallineano da sole: vedi libreriaPage)
 }
 function draw() {
   const top = stack[stack.length - 1], parent = stack[stack.length - 2];
@@ -77,15 +78,16 @@ function mappaPage(luogo) {
   }};
   return page;
 }
-const libreriaPage = (title, load, rowOf) => ({title, render(body) {
+const libreriaPage = (title, load, rowOf) => ({title, q: '', y: 0, render(body) {
   const box = h('div', {role: 'status', 'aria-label': 'Caricamento'}, skel());
   body.append(box);
-  load().then(list => box.replaceChildren(searchBox(list, rowOf)))
+  const page = this;
+  load().then(list => { box.replaceChildren(searchBox(list, rowOf, page)); if (page.y) window.scrollTo(0, page.y); })
     .catch(() => box.replaceChildren(h('p', {class: 'st-hint', text: 'Non riesco a leggere questi dati. Riprova con la rete attiva.'})));
 }});
 
 /* Campo di ricerca in una lista: filtra le voci mentre si scrive */
-function searchBox(list, rowOf) {
+function searchBox(list, rowOf, page = {q: ''}) {
   const box = h('div', {class: 'st-list-box'});
   const input = h('input', {class: 'st-input', type: 'search', placeholder: 'Cerca', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, 'aria-label': 'Cerca in questa lista'});
   const out = h('div');
@@ -96,7 +98,8 @@ function searchBox(list, rowOf) {
     if (!hits.length) { out.append(h('p', {class: 'st-hint', text: 'Nessuna voce.'})); return; }
     out.append(group('', hits.map(rowOf)));
   };
-  input.addEventListener('input', paint);
+  input.value = page.q || '';                       // il testo cercato resta quando si torna indietro da una scheda
+  input.addEventListener('input', () => { page.q = input.value; paint(); });
   box.append(input, out);
   paint();
   return box;
@@ -142,7 +145,8 @@ function dizionarioPage() {
 
 /* Elenco principale: ricerca, poi i gruppi di strumenti */
 function listPage() {
-  return {title: 'Studio', render(body) {
+  return {title: 'Studio', q: '', y: 0, render(body) {
+    const page = this;
     const results = h('div', {class: 'st-results'});
     const lists = h('div');
     const input = h('input', {class: 'st-input st-search', type: 'search', placeholder: 'Cerca luoghi, persone, misure, libri', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, enterkeyhint: 'search', 'aria-label': 'Cerca nello Studio'});
@@ -164,8 +168,10 @@ function listPage() {
       if (!hits.length) { results.append(h('p', {class: 'st-hint', text: 'Nessun risultato per «' + input.value.trim() + '».'})); return; }
       results.append(group('Risultati', hits.slice(0, 40).map(([k, id, t, s]) => li(t, s, () => openEntry(k, id)))));
     };
-    input.addEventListener('input', paint);
+    input.value = page.q || '';                     // il testo cercato resta quando si torna indietro da una scheda
+    input.addEventListener('input', () => { page.q = input.value; paint(); });
     body.append(input, results);
+    if (page.q) paint();
     body.append(lists);
     const open = (page) => () => push(page);
     lists.append(

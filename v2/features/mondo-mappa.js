@@ -26,6 +26,7 @@ const TILE_URL = (z, x, y) => cartoKey()
   ? `https://${'abcd'[(x + y) % 4]}.basemaps.cartocdn.com/rastertiles/${isDark() ? 'dark_nolabels' : 'voyager_nolabels'}/${z}/${x}/${y}${retina() ? '@2x' : ''}.png?key=${encodeURIComponent(cartoKey())}`
   : `https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/${z}/${y}/${x}`;
 const ATTRIBUTION = () => cartoKey() ? '© OpenStreetMap contributors © CARTO' : 'Rilievo: Esri, USGS, NOAA';
+const Z_MAX_RELIEF = 10;
 const Z_MIN = 3.4, Z_MAX = 11, TILE_ZMIN = 5, TILE_ZMAX = 10, TILE_SHOW_FROM = 4.5;
 /* rilievo: spento di default; la scelta resta in localStorage */
 const RELIEF_KEY = 'margine.mondo.rilievo';
@@ -154,6 +155,7 @@ export function createMap({places, bible, onSelect, reduceMotion = false}) {
   const foot = el('div', 'f-mondo-foot', {hidden: ''}); foot.append(attr, hint);
   const wrap = el('div', 'f-mondo-wrap'); wrap.append(root, foot);
   let relief = reliefSaved();
+  const zMax = () => (relief ? Z_MAX_RELIEF : Z_MAX);   // con il rilievo acceso lo zoom si ferma a 10
   const bRel = el('button', 'f-mondo-rel', {type: 'button', 'aria-pressed': String(relief), 'aria-label': 'Mostra il rilievo', title: 'Rilievo'}); bRel.textContent = 'Rilievo';
   root.classList.toggle('rilievo', relief);
   root.append(drawBase, tileBox, drawTop, ptsBox, scale, ctl, bRel);
@@ -372,13 +374,13 @@ export function createMap({places, bible, onSelect, reduceMotion = false}) {
 
   /* ---------- vista ---------- */
   function setView(x, y, z) {
-    view.z = clamp(z, Z_MIN, Z_MAX);
+    view.z = clamp(z, Z_MIN, zMax());
     view.x = clamp(x, BOUNDS.x0, BOUNDS.x1); view.y = clamp(y, BOUNDS.y0, BOUNDS.y1);
     invalidate();
   }
   function zoomAt(sx, sy, dz) {
     const s0 = Wz(), wx = view.x + (sx - W / 2) / s0, wy = view.y + (sy - H / 2) / s0;
-    const z = clamp(view.z + dz, Z_MIN, Z_MAX), s1 = WORLD * 2 ** z;
+    const z = clamp(view.z + dz, Z_MIN, zMax()), s1 = WORLD * 2 ** z;
     setView(wx - (sx - W / 2) / s1, wy - (sy - H / 2) / s1, z);
   }
   function flyTo(lon, lat, z, instant) {
@@ -447,6 +449,7 @@ export function createMap({places, bible, onSelect, reduceMotion = false}) {
   /* interruttore del rilievo: spento, le piastrelle non vengono richieste affatto */
   bRel.addEventListener('click', () => {
     relief = !relief;
+    if (relief && view.z > Z_MAX_RELIEF) setView(view.x, view.y, Z_MAX_RELIEF);   // il rilievo non ha piastrelle oltre il 10
     try { localStorage.setItem(RELIEF_KEY, relief ? '1' : '0'); } catch { /* ok */ }
     bRel.setAttribute('aria-pressed', String(relief));
     root.classList.toggle('rilievo', relief);

@@ -99,8 +99,8 @@ export function mount(el, ctx) {
     const item = h('div', {class: 'q-item'});
     const r = h('button', {class: 'row q-row', type: 'button'});
     const meta = [notes.ref(id) || 'Libera', dayFmt(rec.t)].filter(Boolean).join(' · ');
-    const txt = h('span', {class: 'grow'}, h('span', {class: 'q-title', text: title}), ...(prev ? [h('span', {class: 'q-prev', text: prev})] : []), h('span', {class: 'q-meta', text: meta}));
-    if (rec.color != null) r.append(h('span', {class: 'dot k' + rec.color, 'aria-hidden': 'true'}));
+    const metaEl = h('span', {class: 'q-meta'}, rec.color != null ? h('span', {class: 'dot k' + rec.color, 'aria-hidden': 'true'}) : null, meta);
+    const txt = h('span', {class: 'grow'}, h('span', {class: 'q-title', text: title}), ...(prev ? [h('span', {class: 'q-prev', text: prev})] : []), metaEl);
     r.append(txt);
     r.addEventListener('click', () => openNote(id));
     const more = h('button', {class: 'q-more', type: 'button', 'aria-label': 'Altre azioni: ' + title});

@@ -42,7 +42,7 @@ const verseTextOf = (b, c, n) => textFor(tr.primary(), b, c, n);
 let navSeq = 0, tail = null, lastY = 0, barsOff = false, expanded = false, returnTo = null, posTimer = 0, trackRaf = 0;
 let pendingV = 0;                       // versetto da raggiungere quando il lettore torna visibile
 let sec = 'bibbia', readerY = 0;          // sezione visibile e posizione della lettura quando si è in un'altra sezione
-let sel = new Set(), selKey = null, moreObs = null, hlOpen = false, userGesture = false;
+let sel = new Set(), selKey = null, moreObs = null, userGesture = false;
 const readSections = new Set();
 const secY = {};                        // posizione di scorrimento di ogni sezione quando la si lascia
 
@@ -425,7 +425,7 @@ const selArr = () => [...sel].sort((x, y) => x - y);
 const selBook = () => selKey ? selKey.split('.').map(Number) : null;
 function clearSel() {
   if (!sel.size && !selKey) return;
-  sel = new Set(); selKey = null; expanded = false; hlOpen = false;
+  sel = new Set(); selKey = null; expanded = false;
   repaint(); renderActions();
 }
 function tapVerse(span) {
@@ -460,8 +460,7 @@ function repaint() {
 function selectedIds(b, c) { return selArr().map(n => idOf(b, c, n)); }
 
 const DOT_LABEL = i => colorNames[i] + ' · ' + notes.labels()[i];
-/* «Evidenzia»: ultimo colore usato (solo in memoria di questa sessione); un tocco lo applica */
-let lastColor = null;
+/* Colori: sempre in vista sopra la riga delle azioni, con il significato sotto ogni disco; un tocco colora, un altro toglie */
 function buildDots() {
   const box = $('dots');
   box.replaceChildren();
@@ -471,7 +470,7 @@ function buildDots() {
     d.dataset.i = String(i);
     d.setAttribute('aria-label', DOT_LABEL(i));
     const disc = document.createElement('span'); disc.className = 'dd'; disc.setAttribute('aria-hidden', 'true');
-    const nm = document.createElement('span'); nm.className = 'dn'; nm.setAttribute('aria-hidden', 'true'); nm.textContent = colorNames[i];
+    const nm = document.createElement('span'); nm.className = 'dn'; nm.setAttribute('aria-hidden', 'true'); nm.textContent = notes.labels()[i] || colorNames[i];
     d.append(disc, nm);
     d.addEventListener('click', () => applyColor(i));
     box.append(d);
@@ -480,7 +479,6 @@ function buildDots() {
 function allHave(pred) { const b = selBook(); return b && sel.size && selArr().every(n => pred(notes.record(idOf(b[0], b[1], n)))); }
 function applyColor(i) {
   const b = selBook(); if (!b) return;
-  lastColor = i;
   const same = allHave(r => r.color === i);
   for (const id of selectedIds(b[0], b[1])) notes.saveNote(id, {color: same ? null : i}, true);
   repaint(); renderActions();
@@ -497,14 +495,9 @@ function renderActions() {
     d.classList.toggle('on', Boolean(active));
     d.setAttribute('aria-pressed', String(Boolean(active)));
   });
-  $('dots').hidden = !hlOpen;
-  $('act-hl').setAttribute('aria-expanded', String(hlOpen));
-  $('act-hl').classList.toggle('on', selArr().some(n => notes.record(idOf(selBook()[0], selBook()[1], n)).color != null));
   if (expanded) renderMore();
   if (!expanded) $('act-more').hidden = true;
 }
-/* «Evidenzia» mostra o nasconde la riga dei colori (sopra la riga fissa) */
-function toggleHl(force) { hlOpen = force ?? !hlOpen; renderActions(); keepSelVisible(); }
 function toggleExpand(force) {
   expanded = force ?? !expanded;
   $('actions').classList.toggle('open', expanded);
@@ -532,22 +525,12 @@ function renderMore() {
   withIcon(share, 'share', 'Condividi');
   share.addEventListener('click', shareSel);
   box.append(bm, share);
-  // colori con nome
-  for (let i = 0; i < 5; i++) {
-    const row = rowBtn();
-    row.classList.add('crow');
-    const dot = document.createElement('span'); dot.className = 'dot k' + i; dot.setAttribute('aria-hidden', 'true');
-    const name = document.createElement('span'); name.className = 'grow'; name.textContent = colorNames[i];
-    const lab = document.createElement('span'); lab.className = 'dim'; lab.textContent = notes.labels()[i];
-    row.replaceChildren(dot, name, lab);
-    row.addEventListener('click', () => applyColor(i));
-    if (allHave(r => r.color === i)) row.classList.add('on');
-    box.append(row);
+  if (selArr().some(n => notes.record(idOf(bk, ch, n)).color != null)) {
+    const rm = rowBtn();
+    withIcon(rm, 'x', 'Rimuovi colore');
+    rm.addEventListener('click', () => { for (const id of selectedIds(bk, ch)) notes.saveNote(id, {color: null}, true); repaint(); renderActions(); toast('Colore tolto'); });
+    box.append(rm);
   }
-  const rm = rowBtn();
-  withIcon(rm, 'x', 'Rimuovi colore');
-  rm.addEventListener('click', () => { for (const id of selectedIds(bk, ch)) notes.saveNote(id, {color: null}, true); repaint(); renderActions(); toast('Colore tolto'); });
-  box.append(rm);
   // meditazioni del versetto
   const meds = selMeds();
   const h1 = sub('Meditazioni del versetto');
@@ -1088,16 +1071,6 @@ function bind() {
   });
 
   // selezione: barra azioni
-  /* «Evidenzia»: un tocco applica l'ultimo colore; pressione lunga (o nessun colore ancora) apre la riga dei colori */
-  let hlTimer = 0, hlLong = false;
-  const hlBtn = $('act-hl');
-  hlBtn.addEventListener('pointerdown', () => { hlLong = false; clearTimeout(hlTimer); hlTimer = setTimeout(() => { hlLong = true; toggleHl(true); }, 450); });
-  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) hlBtn.addEventListener(ev, () => clearTimeout(hlTimer));
-  hlBtn.addEventListener('click', () => {
-    if (hlLong) { hlLong = false; return; }
-    if (hlOpen) { toggleHl(false); return; }          // riga dei colori aperta: un tocco la chiude
-    if (lastColor == null) toggleHl(); else applyColor(lastColor);
-  });
   $('act-cancel').addEventListener('click', () => clearSel());
   $('act-med').addEventListener('click', openEditorForSelection);
   $('act-copy').addEventListener('click', () => copyToClip(copyText()).then(ok => toast(ok ? 'Copiato' : 'Non riesco a copiare')));

@@ -519,7 +519,7 @@ def dati_contatore_8kb_nell_editor(env, dev):
     pa = v2(env, dev, srv=A)
     tap(pa, 13); pa.click('#act-med'); pa.wait_for_selector('#editor:not([hidden])')
     pa.fill('#ed-text', 'b' * 500); pa.wait_for_timeout(80)
-    check(pa.locator('.ed-count').is_hidden(), 'contatore visibile sotto 7,5 KB')
+    check(pa.locator('.ed-count').is_visible() and pa.locator('.ed-count.near').count() == 0, 'il contatore è sempre in vista, discreto finché si è lontani dal limite')
     pa.fill('#ed-text', 'c' * 7600); pa.wait_for_timeout(120)
     count = pa.inner_text('.ed-count')
     check('KB di 8' in count and pa.locator('.ed-count.near').count() == 1, 'contatore vicino al limite assente: ' + repr(count))
