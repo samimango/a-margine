@@ -82,11 +82,13 @@ async function localVerses() {
   return map;
 }
 
+let savedSearch = null;
 export function mount(el, ctx) {
   el.replaceChildren();
   el.classList.add('sec', 'sec-cerca');
   const st = {tab: 'bible', testament: 'all', book: -1, notes: false, run: 0, term: '', start: 1, recent: false,
     seen: null, collapsed: new Set(), localCount: 0, noteCount: 0, total: 0};
+  if (savedSearch) Object.assign(st, savedSearch.filters);
   const inScope = b => inScopeOf(b, st);
   let items = [];   // risultati della Bibbia per la ricerca in corso: {b, c, v, ref, text, tap}
 
@@ -186,7 +188,7 @@ export function mount(el, ctx) {
   function localNotes(term) {
     const re = termRegex(term);
     return notes.noteIds().filter(id => {
-      if (id.startsWith('free.')) return false;
+      if (id.startsWith('free.')) { re.lastIndex = 0; return st.tab === 'notes' && re.test(notes.record(id).note || ''); }
       const [b] = idParts(id);
       if (!inScope(b)) return false;
       re.lastIndex = 0;
@@ -209,9 +211,9 @@ export function mount(el, ctx) {
   }
 
   async function run(append = false) {
+    const token = ++st.run;
     const term = append ? st.term : input.value.trim();
     if (!term) { status.textContent = ''; hits.replaceChildren(); more.hidden = true; renderEmpty(); return; }
-    const token = ++st.run;
     if (!append) { st.term = term; st.start = 1; items = []; st.collapsed = new Set(); hits.replaceChildren(); notes.rememberSearch(term); }
     help.replaceChildren(); recentBox.replaceChildren();
     more.hidden = true;
@@ -221,7 +223,7 @@ export function mount(el, ctx) {
       status.textContent = ids.length ? ids.length + ' meditazioni trovate' : 'Nessuna meditazione trovata.';
       for (const id of ids) {
         const [b, c, v] = idParts(id);
-        hits.append(resultRow(notes.ref(id), snippetOf(notes.record(id).note, term), () => ctx.openRef(b, c, v)));
+        hits.append(resultRow(id.startsWith('free.') ? 'Meditazione libera' : notes.ref(id), snippetOf(notes.record(id).note, term), () => ctx.openNote(id)));
       }
       return;
     }
@@ -241,7 +243,7 @@ export function mount(el, ctx) {
         const ids = localNotes(term);
         for (const id of ids) {
           const [b, c, v] = idParts(id);
-          items.push({b, c, v, ref: notes.ref(id) + ' · meditazione', text: notes.record(id).note, tap: () => ctx.openRef(b, c, v)});
+          items.push({b, c, v, ref: notes.ref(id) + ' · meditazione', text: notes.record(id).note, tap: () => ctx.openNote(id)});
         }
         st.noteCount = ids.length;
       }
@@ -318,6 +320,7 @@ export function mount(el, ctx) {
 
   function submit() { clearTimeout(timer); run(); }
   input.addEventListener('input', () => {
+    ++st.run; // invalida subito le risposte della ricerca precedente, anche durante il debounce
     renderJump(input.value);
     clearTimeout(timer);
     timer = setTimeout(() => { if (input.value.trim()) run(); else { hits.replaceChildren(); status.textContent = ''; more.hidden = true; renderEmpty(); } }, 300);

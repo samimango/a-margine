@@ -56,6 +56,7 @@ def test_riprendi_ricarica_stesso_punto(env, dev):
     pg.wait_for_selector('#text .v', state='attached'); pg.wait_for_timeout(300)
     pg.mouse.move(200, 400); pg.mouse.wheel(0, 700); pg.wait_for_timeout(900)     # scorrimento dell'utente: salva il versetto in cima
     v = lsj(pg, 'margine.pos')[2]
+    check(int(ls(pg, 'margine.v2.last')) > int(time.time() * 1000) - 10000, 'lo scorrimento aggiorna anche il momento dell’ultima lettura')
     check(v > 1, 'il versetto in cima è stato salvato: ' + str(v))
     pg.reload(); pg.wait_for_selector('#text .v', state='attached'); pg.wait_for_timeout(400)
     eq(pg.evaluate('document.body.dataset.sec'), 'bibbia', 'dopo la ricarica si riapre il lettore')

@@ -17,9 +17,11 @@ const VERSION = '2026-12-13-1';
 const version = () => CACHE_PREFIX + VERSION;
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
-    await self.skipWaiting();                                   // il nuovo worker non attende la chiusura delle schede
     const cache = await caches.open(version());
-    await Promise.allSettled([...SHELL, ...LAZY].map(u => cache.add(new Request(u, {cache: 'reload'}))));
+    // Il guscio è atomico: se manca una risorsa essenziale, resta attivo il vecchio worker.
+    await cache.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})));
+    await Promise.allSettled(LAZY.map(u => cache.add(new Request(u, {cache: 'reload'}))));
+    await self.skipWaiting();
   })());
 });
 self.addEventListener('activate', e => {

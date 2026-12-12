@@ -30,16 +30,17 @@ export function mount(el, ctx) {
 function build(ctx) {
   const root = h('div', {class: 'st-root hm'});
   const today = new Date().toLocaleDateString('it-IT', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+  const gear = h('button', {class: 'hm-settings-btn', type: 'button', 'aria-label': 'Impostazioni', on: {click: () => ctx.ui.sheet({title: 'Impostazioni', build: ({body}) => body.append(settings(ctx))})}});
+  // Icona a linea, SVG statico; nessun contenuto dell’utente viene interpretato come HTML.
+  gear.innerHTML = '<svg class="svg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.09a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.5a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.09a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.09a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.72l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.09a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
   root.append(
     h('header', {class: 'hm-head'},
-      h('p', {class: 'hm-date', text: today}),
-      h('h1', {class: 'hm-title', text: 'Home'})),
-    syncRow(ctx),
+      h('div', {}, h('p', {class: 'hm-date', text: today}), h('h1', {class: 'hm-title', text: 'Home'})), gear),
     section('Riprendi la lettura', resume(ctx)),
     section('Ultime meditazioni', meditations(ctx)),
     section('Libreria', library(ctx)),
     section('Ultimi approfondimenti', recentStudy(ctx)),
-    section('Impostazioni', settings(ctx)));
+    syncRow(ctx));
   return root;
 }
 
@@ -93,10 +94,10 @@ function resume(ctx) {
 
 /* ---------- Ultime meditazioni (le tre più recenti) ---------- */
 function meditations(ctx) {
-  const list = notes.noteIds()
-    .map(id => ({id, rec: notes.record(id)}))
-    .sort((x, y) => (y.rec.t || 0) - (x.rec.t || 0))
-    .slice(0, 3);
+  const [book] = notes.pos();
+  const all = notes.noteIds().map(id => ({id, rec: notes.record(id)})).sort((x, y) => (y.rec.t || 0) - (x.rec.t || 0));
+  const related = all.filter(x => x.id.startsWith(book + '.'));
+  const list = [...related, ...all.filter(x => !x.id.startsWith(book + '.'))].slice(0, 3);
   if (!list.length) return quiet('Nessuna meditazione ancora. Nel lettore tocca un versetto e scegli «Meditazione».');
   return group(list.map(({id, rec}) => {
     const [bk, ch] = id.split('.').map(Number);

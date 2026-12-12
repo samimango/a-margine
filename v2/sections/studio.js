@@ -19,15 +19,17 @@ export function mount(el, c, params) {
   if (params?.kind === 'misura') {
     stack = [listPage(), misurePage({id: params.id, n: params.n})];
     draw();
-    return;
+    return {unmount() { rememberPage(); stack[stack.length - 1]?.dispose?.(); }};
   }
   if (params?.kind) {
     stack = [listPage()];
+    draw();
     openEntry(params.kind, params.id);
-    return;
+    return {unmount() { rememberPage(); stack[stack.length - 1]?.dispose?.(); }};
   }
   if (!stack.length) stack = [listPage()];
   draw();
+  return {unmount() { rememberPage(); stack[stack.length - 1]?.dispose?.(); }};
 }
 
 /* ---------- pila delle pagine ---------- */
@@ -40,7 +42,7 @@ function pop() {
   const top = stack[stack.length - 1];
   window.scrollTo(0, top.y || 0);        // si torna dove si era (le liste caricate dopo si riallineano da sole: vedi libreriaPage)
 }
-function draw() {
+function draw(direction = '') {
   const top = stack[stack.length - 1], parent = stack[stack.length - 2];
   root.replaceChildren();
   if (parent) {
@@ -48,10 +50,12 @@ function draw() {
       h('button', {class: 'st-back', type: 'button', 'aria-label': 'Indietro, ' + parent.title, on: {click: pop}},
         h('span', {class: 'chev l', 'aria-hidden': 'true'}), h('span', {text: parent.title}))));
   }
-  const body = h('div', {class: 'st-body'});
+  const body = h('div', {class: 'st-body' + (direction ? ' st-enter-' + direction : '')});
   if (!top.noTitle) body.append(h('h1', {class: 'st-h1', text: top.title}));
   root.append(body);
   top.render(body);
+  const input = body.querySelector('input[type="search"]');
+  if (input && top.query) { input.value = top.query; input.dispatchEvent(new Event('input')); }
 }
 
 /* segnaposto di caricamento (niente spinner) */
@@ -195,6 +199,7 @@ function listPage() {
 
 /* Apre una scheda (luogo, personaggio, misura, libro) e la ricorda per la Home */
 async function openEntry(kind, id) {
+  const origin = root, originPage = stack[stack.length - 1];
   let page = null, title = '';
   try {
     if (kind === 'luogo') {
@@ -216,6 +221,7 @@ async function openEntry(kind, id) {
     return;
   }
   if (!page) { ctx.ui.toast('Scheda non trovata.'); return; }
+  if (root !== origin || !origin?.isConnected || stack[stack.length - 1] !== originPage) return;
   dati.remember(kind, id, title);
   push(page);
 }

@@ -1,0 +1,11 @@
+# A margine v3 — preview 5
+The /v3/ route is a new application shell. v2 remains unchanged; note records, bookmark keys, Google configuration and local RV2020 databases remain shared by design. The new features are:
+- Reader, three Italian translations and compare, source section headings, adjustable font/size/leading, verse range actions, swipe navigation and handle-only sheet dismissal. Desktop verse inspector.
+- Universal search of public-domain translations (all 66 books), notes/tags/highlights/bookmarks and study datasets. RV2020 search covers cached chapters only until the user's private service completes the download.
+- Notebook with topic tags, book/color/date grouping, reference tokens, write/read preview, note revision history. Existing note text is stored as Markdown-compatible plain text, preserving the Google backend. Tags and revision history are local v3 metadata.
+- Original-language study: TAGNT/TAHOT source archives pinned to commit 5de0a47f35f0fc13dfe1430d104e5db8a4285f9c; original word, source transliteration, English gloss, Strong, grammar, variant markers, and concordance. The six upstream files total about 100 MB; cached on first use or downloaded explicitly. Parsed chapters cached separately. Source: STEPBible.org / Tyndale House Cambridge, CC BY 4.0, https://stepbible.github.io/STEPBible-Data/. Main-row filter is not a critical edition; NRSV numbering can differ. Full-corpus parser test is provided separately; Italian glosses are not invented.
+- Existing vector atlas and twelve historical plates integrated within v3; remote terrain tiles require a connection.
+- Offline download manager for public translations, section headings and study datasets, separate RV2020 download through user's private Google service, original language download. Daily local backup snapshots (14 retained), export and additive import; no credentials in exports.
+- Browser smoke tests on Chromium and WebKit, source-format tests. These tests must run before a stable release. v3 remains a preview; no claim of physical iPhone testing.
+
+Preview 6: direct Google setup/validation, private device link, live sync state, conflict resolution and rejected-note access; local backup recovery as non-overwriting copies, reading preferences in export.

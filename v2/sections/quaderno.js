@@ -29,6 +29,7 @@ const byBook = (x, y) => (x.b ?? 999) - (y.b ?? 999) || (x.c ?? 0) - (y.c ?? 0) 
 
 let offs = [];
 let lastEl = null;
+let notebookView = {tab: 'med', sort: 'date'};
 
 export function mount(el, ctx) {
   for (const off of offs) off();
@@ -230,5 +231,5 @@ export function mount(el, ctx) {
   drawTabs();
   draw();
   offs = [on('notes:changed', draw), on('data:changed', draw)];
-  return {unmount() { for (const off of offs) off(); offs = []; }};
+  return {unmount() { notebookView = {tab: st.tab, sort: st.sort}; for (const off of offs) off(); offs = []; }};
 }

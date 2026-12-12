@@ -95,6 +95,7 @@ def test_offline_scarica_titoli_e_cache(env, dev):
     # la riga «Bibbia offline» in Home › Impostazioni mostra lo stesso stato
     pg.keyboard.press('Escape'); pg.wait_for_timeout(350)
     pg.click('#tabs [data-sec="home"]'); pg.wait_for_timeout(200)
+    pg.click('#pane .hm-settings-btn'); pg.wait_for_selector('#sheet .hm-group')
     pg.wait_for_function('()=>{const r=[...document.querySelectorAll(".hm-row")].find(x=>x.textContent.includes("Bibbia offline"));return r&&r.querySelector(".hm-row-v").textContent.startsWith("Pronta")}', timeout=8000)
     pg.evaluate('()=>[...document.querySelectorAll(".hm-row")].find(x=>x.textContent.includes("Bibbia offline")).click()')
     pg.wait_for_selector('#sheet .of-status', timeout=5000)
