@@ -7,7 +7,7 @@ import * as api from '../core/api.js';
 import * as theme from '../core/theme.js';
 import {cover} from '../core/covers.js';
 import {names, counts, SECTIONS, fmtRef} from '../core/bible.js';
-import {segmented, closeSheet} from '../ui.js';
+import {segmented, closeSheet, setIcon} from '../ui.js';
 import * as dati from '../studio/dati.js';
 import {alerts, liveStatus, homeLine, openConflicts, openSyncStatus} from '../syncui.js';
 import * as offline from '../offline.js';
@@ -45,8 +45,11 @@ function build(ctx) {
 
 const section = (title, body) => h('section', {class: 'hm-sec'}, h('h2', {class: 'hm-sec-t', text: title}), body);
 const group = items => h('div', {class: 'hm-group'}, items);
-function row(title, sub, onTap, value) {
+function row(title, sub, onTap, value, ic) {
+  const box = ic ? h('span', {class: 'hm-row-ic', 'aria-hidden': 'true'}) : null;
+  if (box) setIcon(box, ic, 20);
   return h('button', {class: 'hm-row', type: 'button', on: {click: onTap}},
+    box,
     h('span', {class: 'hm-row-main'}, h('span', {class: 'hm-row-t', text: title}), sub ? h('span', {class: 'hm-row-s', text: sub}) : null),
     value ? h('span', {class: 'hm-row-v', text: value}) : null,
     h('span', {class: 'chev', 'aria-hidden': 'true'}));
@@ -109,9 +112,11 @@ function library(ctx) {
   const strip = h('div', {class: 'hm-covers'});
   for (let b = 0; b < names.length; b++) {
     strip.append(h('button', {class: 'hm-cov', type: 'button', 'aria-label': names[b], on: {click: () => ctx.openRef(b, 1, 1)}},
-      cover(b, {w: 64, h: 90, title: false})));
+      cover(b, {w: 64, h: 90, title: false}), h('span', {class: 'hm-cov-n', text: names[b]})));
   }
-  const all = h('button', {class: 'hm-all', type: 'button', text: 'Tutti i libri', on: {click: () => allBooks(ctx)}});
+  const allIc = h('span', {class: 'hm-all-ic', 'aria-hidden': 'true'});
+  setIcon(allIc, 'list', 18);
+  const all = h('button', {class: 'hm-all', type: 'button', on: {click: () => allBooks(ctx)}}, allIc, h('span', {text: 'Tutti i libri'}), h('span', {class: 'chev', 'aria-hidden': 'true'}));
   return h('div', {}, strip, all);
 }
 function allBooks(ctx) {
@@ -126,10 +131,11 @@ function allBooks(ctx) {
 
 /* ---------- Ultimi approfondimenti (da margine.v2.studio.recenti) ---------- */
 const KIND_LABEL = {luogo: 'Luogo', personaggio: 'Personaggio', misura: 'Misura', libro: 'Libro'};
+const KIND_ICON = {luogo: 'pin', personaggio: 'person', misura: 'ruler', libro: 'book'};
 function recentStudy(ctx) {
   const list = dati.recents();
   if (!list.length) return quiet('Le schede che apri in Studio compaiono qui.');
-  return group(list.map(r => row(r.title, KIND_LABEL[r.kind] || '', () => ctx.openStudio(r.kind, r.id))));
+  return group(list.map(r => row(r.title, KIND_LABEL[r.kind] || '', () => ctx.openStudio(r.kind, r.id), '', KIND_ICON[r.kind])));
 }
 
 /* ---------- Impostazioni: tema, account Google, aspetto della lettura, crediti ---------- */
@@ -139,12 +145,12 @@ function settings(ctx) {
     ctx.ui.sheet({title: 'Tema', build: ({body}) => {
       body.append(segmented(THEME_OPTIONS, theme.currentTheme(), v => theme.setTheme(v), 'Tema'));
     }});
-  }, themeName);
+  }, themeName, 'theme');
   const account = row('Account Google', api.isConfigured() ? 'Le note si sincronizzano' : 'Le note restano su questo dispositivo', () => ctx.openConnect(),
-    api.isConfigured() ? 'Collegato' : 'Non collegato');
-  const offRow = row('Bibbia offline', 'Per leggere e cercare senza rete', () => offline.openSheet(ctx.ui.sheet), offline.statusText());
+    api.isConfigured() ? 'Collegato' : 'Non collegato', 'person');
+  const offRow = row('Bibbia offline', 'Per leggere e cercare senza rete', () => offline.openSheet(ctx.ui.sheet), offline.statusText(), 'download');
   offline.bindStatus(offRow.querySelector('.hm-row-v'));
-  const aspetto = row('Aspetto della lettura', 'Carattere, dimensione, margini', () => ctx.openAa());
+  const aspetto = row('Aspetto della lettura', 'Carattere, dimensione, margini', () => ctx.openAa(), '', 'type');
   const credits = h('p', {class: 'hm-credits', text: 'Testo: Riveduta 2020 © ADI-Media, da LaParola.net. Riferimenti: OpenBible.info (CC BY 4.0). Luoghi: OpenBible.info, Bible Geocoding Data. Mappe: Biblica, CC BY-SA 4.0.'});
   /* stato di sincronizzazione sotto l’account (riga discreta) e avvisi di conflitti / note non salvate */
   const status = liveStatus(h('p', {class: 'hm-sync', 'aria-live': 'polite'}));

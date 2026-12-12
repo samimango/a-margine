@@ -20,9 +20,10 @@
   <div class="bar-in">
     <button class="ic" id="btn-hist" aria-label="Cronologia"></button>
     <button class="ref" id="ref" aria-label="Scegli libro e capitolo"><span id="ref-txt">Giovanni 1</span><span class="chev" aria-hidden="true"></span></button>
-    <button class="aa" id="btn-aa" aria-label="Aspetto della lettura">Aa</button>
+    <button class="ic aa" id="btn-aa" aria-label="Aspetto della lettura" data-ico="aa"></button>
   </div>
 </header>
+<div class="navbar" id="navbar" aria-hidden="true"><span class="nb-t" id="nb-t"></span></div>
 <p class="offline" id="offline" role="status" hidden>Offline · leggi i capitoli già scaricati</p>
 <main id="reader">
   <button class="conn" id="conn" hidden><span>Non collegato a Google</span><span class="conn-sep" aria-hidden="true">·</span><span class="conn-go">Collega</span></button>
@@ -51,7 +52,10 @@
 </nav>
 <button class="back" id="back" hidden></button>
 <section class="actions" id="actions" aria-label="Azioni sul versetto" hidden>
-  <button class="grab-btn" id="act-grab" aria-label="Espandi" aria-controls="act-more" aria-expanded="false"><span class="grab"></span></button>
+  <div class="act-top">
+    <button class="grab-btn" id="act-grab" aria-label="Espandi" aria-controls="act-more" aria-expanded="false"><span class="grab"></span></button>
+    <button class="act-cancel" id="act-cancel" type="button" hidden>Annulla</button>
+  </div>
   <div class="act-more" id="act-more" hidden></div>
   <div class="dots" id="dots" role="group" aria-label="Colori" hidden></div>
   <div class="act-row">

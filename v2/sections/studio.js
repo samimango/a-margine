@@ -7,6 +7,7 @@ import {norm} from '../core/bible.js';
 import * as dati from '../studio/dati.js';
 import * as S from '../studio/schede.js';
 import * as A from '../studio/atlante.js';
+import {setIcon} from '../ui.js';
 
 let root = null, ctx = null, stack = [];
 
@@ -52,9 +53,15 @@ function draw() {
   top.render(body);
 }
 
+/* segnaposto di caricamento (niente spinner) */
+const skel = () => h('div', {class: 'skel'}, h('span'), h('span'), h('span'));
+
 /* ---------- elementi di elenco ---------- */
-function li(title, sub, onTap) {
+function li(title, sub, onTap, ic) {
+  const box = ic ? h('span', {class: 'st-li-ic', 'aria-hidden': 'true'}) : null;
+  if (box) setIcon(box, ic, 22);
   return h('button', {class: 'st-li', type: 'button', on: {click: onTap}},
+    box,
     h('span', {class: 'st-li-main'}, h('span', {class: 'st-li-t', text: title}), sub ? h('span', {class: 'st-li-s', text: sub}) : null),
     h('span', {class: 'chev', 'aria-hidden': 'true'}));
 }
@@ -71,7 +78,7 @@ function mappaPage(luogo) {
   return page;
 }
 const libreriaPage = (title, load, rowOf) => ({title, render(body) {
-  const box = h('div', {}, h('p', {class: 'st-hint', text: 'Caricamento…'}));
+  const box = h('div', {role: 'status', 'aria-label': 'Caricamento'}, skel());
   body.append(box);
   load().then(list => box.replaceChildren(searchBox(list, rowOf)))
     .catch(() => box.replaceChildren(h('p', {class: 'st-hint', text: 'Non riesco a leggere questi dati. Riprova con la rete attiva.'})));
@@ -110,7 +117,7 @@ function misurePage(preset) {
   const n = Number(preset?.n);
   const st = {id: preset?.id || 'talento', n: Number.isFinite(n) && n > 0 ? n : 1};
   return {title: 'Misure e monete', render(body) {
-    const box = h('div', {}, h('p', {class: 'st-hint', text: 'Caricamento…'}));
+    const box = h('div', {role: 'status', 'aria-label': 'Caricamento'}, skel());
     body.append(box);
     dati.measures().then(all => box.replaceChildren(S.misureConv(all, {openCard: id => openEntry('misura', id)}, st)))
       .catch(() => box.replaceChildren(h('p', {class: 'st-hint', text: 'Non riesco a leggere le misure. Riprova con la rete attiva.'})));
@@ -163,18 +170,18 @@ function listPage() {
     const open = (page) => () => push(page);
     lists.append(
       group('Atlante', [
-        li('Atlante tradizionale', 'Dodici tavole, con zoom', open(tavolePage())),
-        li('Atlante interattivo', 'Luoghi sulla mappa', open(mappaPage(null))),
+        li('Atlante tradizionale', 'Dodici tavole, con zoom', open(tavolePage()), 'map'),
+        li('Atlante interattivo', 'Luoghi sulla mappa', open(mappaPage(null)), 'pin'),
       ]),
       group('Persone e luoghi', [
-        li('Luoghi', 'Dove accadono le cose', open(luoghiPage())),
-        li('Personaggi', 'Chi è chi', open(personaggiPage())),
+        li('Luoghi', 'Dove accadono le cose', open(luoghiPage()), 'pin'),
+        li('Personaggi', 'Chi è chi', open(personaggiPage()), 'person'),
       ]),
       group('Misure', [
-        li('Misure e monete', 'Con convertitore', open(misurePage())),
+        li('Misure e monete', 'Con convertitore', open(misurePage()), 'ruler'),
       ]),
       group('Libri', [
-        li('Contesto dei libri', 'Autore, periodo, tema', open(libriPage())),
+        li('Contesto dei libri', 'Autore, periodo, tema', open(libriPage()), 'book'),
         ...(VOCI_IN_PREPARAZIONE.dizionario ? [li('Dizionario biblico', 'In preparazione', open(dizionarioPage()))] : []),
       ]));
   }};

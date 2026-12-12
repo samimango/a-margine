@@ -7,7 +7,8 @@ import * as chapters from '../core/chapters.js';
 import {names, colorNames, bmRef, parseRef} from '../core/bible.js';
 import {on} from '../core/bus.js';
 import {h, shortText} from '../core/dom.js';
-import {segmented, openSheet, closeSheet, toast} from '../ui.js';
+import {segmented, openSheet, closeSheet, toast, setIcon} from '../ui.js';
+const emptyIcon = name => { const s = h('span', {class: 'empty-ico', 'aria-hidden': 'true'}); setIcon(s, name, 40); return s; };
 import * as editor from '../editor.js';
 import {alerts} from '../syncui.js';
 
@@ -93,7 +94,7 @@ export function mount(el, ctx) {
   function drawMed() {
     const ids = notes.noteIds();
     body.append(segmented([['date', 'Per data'], ['book', 'Per libro'], ['color', 'Per colore']], st.sort, v => { st.sort = v; draw(); }, 'Ordina le meditazioni'));
-    if (!ids.length) { body.append(h('p', {class: 'q-empty', text: 'Nessuna meditazione ancora.'}), h('p', {class: 'q-empty dim', text: 'Per scriverne una, seleziona uno o più versetti nel lettore e tocca «Nota».'})); return; }
+    if (!ids.length) { body.append(emptyIcon('notebook'), h('p', {class: 'q-empty', text: 'Nessuna meditazione ancora.'}), h('p', {class: 'q-empty dim', text: 'Per scriverne una, seleziona uno o più versetti nel lettore e tocca «Nota».'})); return; }
     const rows = ids.map(medRow);
     if (st.sort === 'date') {
       rows.sort((x, y) => y.t - x.t);
@@ -126,7 +127,7 @@ export function mount(el, ctx) {
     ren.addEventListener('click', () => renameLabel(i));
     head.append(ren);
     body.append(head);
-    if (!ids.length) { body.append(h('p', {class: 'q-empty dim', text: 'Nessun versetto con questo colore.'})); return; }
+    if (!ids.length) { body.append(emptyIcon('hl'), h('p', {class: 'q-empty dim', text: 'Nessun versetto con questo colore.'})); return; }
     const list = h('div', {class: 'q-list'});
     for (const id of ids) {
       const [b, c, v] = idParts(id);
@@ -173,7 +174,7 @@ export function mount(el, ctx) {
       bar.append(mod);
     }
     body.append(bar);
-    if (!list.length) { body.append(h('p', {class: 'q-empty', text: 'Nessun segnalibro.'}), h('p', {class: 'q-empty dim', text: 'Seleziona un versetto nel lettore e tocca «Segnalibro».'})); return; }
+    if (!list.length) { body.append(emptyIcon('bm'), h('p', {class: 'q-empty', text: 'Nessun segnalibro.'}), h('p', {class: 'q-empty dim', text: 'Seleziona un versetto nel lettore e tocca «Segnalibro».'})); return; }
     const box = h('div', {class: 'q-list'});
     for (const m of list) {
       const [b, c, v] = m;

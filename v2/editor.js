@@ -9,6 +9,7 @@ import {NOTE_LIMIT, noteBytes} from './core/sync.js';
 import * as api from './core/api.js';
 import {fmtRef} from './core/bible.js';
 import {emit, on} from './core/bus.js';
+import {setIcon} from './ui.js';
 
 const $ = id => document.getElementById(id);
 let cur = null;                       // {id, b, c, from, to, good, caret} della meditazione aperta
@@ -22,10 +23,10 @@ export const isOpen = () => Boolean(cur);
 export const currentId = () => cur?.id ?? null;
 
 const FORMATS = [
-  ['Grassetto', '**', '**', 'Grassetto'],
-  ['Corsivo', '_', '_', 'Corsivo'],
-  ['Elenco', '- ', '', 'Elenco'],
-  ['Citazione', '> ', '', 'Citazione'],
+  ['Grassetto', '**', '**', 'bold'],
+  ['Corsivo', '_', '_', 'italic'],
+  ['Elenco', '- ', '', 'list'],
+  ['Citazione', '> ', '', 'quote'],
 ];
 
 function build() {
@@ -50,9 +51,11 @@ function build() {
   notice.className = 'ed-notice'; notice.setAttribute('role', 'alert'); notice.hidden = true;
   const bar = document.createElement('div');
   bar.className = 'ed-fmt'; bar.hidden = true; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Formattazione');
-  for (const [label, pre, post] of FORMATS) {
+  for (const [label, pre, post, ic] of FORMATS) {
     const b = document.createElement('button');
-    b.type = 'button'; b.textContent = label; b.dataset.pre = pre; b.dataset.post = post;
+    b.type = 'button'; b.dataset.pre = pre; b.dataset.post = post;
+    const gl = document.createElement('span'); gl.className = 'ed-fmt-ic'; setIcon(gl, ic, 20);
+    b.append(gl, document.createTextNode(label));
     b.addEventListener('click', () => applyFormat(pre, post));
     bar.append(b);
   }

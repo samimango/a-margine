@@ -460,6 +460,8 @@ function repaint() {
 function selectedIds(b, c) { return selArr().map(n => idOf(b, c, n)); }
 
 const DOT_LABEL = i => colorNames[i] + ' · ' + notes.labels()[i];
+/* «Evidenzia»: ultimo colore usato (solo in memoria di questa sessione); un tocco lo applica */
+let lastColor = null;
 function buildDots() {
   const box = $('dots');
   box.replaceChildren();
@@ -475,6 +477,7 @@ function buildDots() {
 function allHave(pred) { const b = selBook(); return b && sel.size && selArr().every(n => pred(notes.record(idOf(b[0], b[1], n)))); }
 function applyColor(i) {
   const b = selBook(); if (!b) return;
+  lastColor = i;
   const same = allHave(r => r.color === i);
   for (const id of selectedIds(b[0], b[1])) notes.saveNote(id, {color: same ? null : i}, true);
   repaint(); renderActions();
@@ -483,6 +486,7 @@ function applyColor(i) {
 function renderActions() {
   const on = sel.size > 0;
   $('actions').hidden = !on;
+  $('act-cancel').hidden = !on;
   document.body.classList.toggle('sel-on', on);
   if (!on) { $('act-more').hidden = true; $('actions').classList.remove('open'); $('act-altro').setAttribute('aria-expanded', 'false'); return; }
   [...$('dots').children].forEach((d, i) => {
@@ -518,11 +522,11 @@ function renderMore() {
   const bm = rowBtn();
   bm.id = 'act-bm';
   bm.setAttribute('aria-pressed', String(bmOn));
-  bm.textContent = bmOn ? 'Togli segnalibro' : 'Aggiungi segnalibro';
+  withIcon(bm, bmOn ? 'bmOn' : 'bm', bmOn ? 'Togli segnalibro' : 'Aggiungi segnalibro');
   bm.addEventListener('click', toggleBookmarks);
   const share = rowBtn();
   share.id = 'act-share';
-  share.textContent = 'Condividi';
+  withIcon(share, 'share', 'Condividi');
   share.addEventListener('click', shareSel);
   box.append(bm, share);
   // colori con nome
@@ -538,7 +542,7 @@ function renderMore() {
     box.append(row);
   }
   const rm = rowBtn();
-  rm.textContent = 'Rimuovi colore';
+  withIcon(rm, 'x', 'Rimuovi colore');
   rm.addEventListener('click', () => { for (const id of selectedIds(bk, ch)) notes.saveNote(id, {color: null}, true); repaint(); renderActions(); toast('Colore tolto'); });
   box.append(rm);
   // meditazioni del versetto
@@ -559,7 +563,7 @@ function renderMore() {
   }
   const nuova = rowBtn();
   nuova.className = 'row nuova-med';
-  nuova.textContent = 'Nuova meditazione';
+  withIcon(nuova, 'pen', 'Nuova meditazione');
   nuova.addEventListener('click', newMeditationForSelection);
   box.append(nuova);
   // riferimenti incrociati
@@ -578,6 +582,8 @@ function renderMore() {
   });
 }
 function rowBtn() { const b = document.createElement('button'); b.className = 'row'; return b; }
+/* riga con icona a sinistra (icona e testo come nodi, niente innerHTML) */
+function withIcon(row, name, label) { const s = document.createElement('span'); s.className = 'ri'; setIcon(s, name, 18); row.replaceChildren(s, document.createTextNode(label)); return row; }
 /* Freccia di una riga: icona come elemento (icon() restituisce HTML, non nodi) */
 function chevron() { const s = document.createElement('span'); setIcon(s, 'right'); return s; }
 function sub(t, quiet = false) { const p = document.createElement('p'); p.className = 'sub' + (quiet ? ' quiet' : ''); p.textContent = t; return p; }
@@ -1079,7 +1085,17 @@ function bind() {
   });
 
   // selezione: barra azioni
-  $('act-hl').addEventListener('click', () => toggleHl());
+  /* «Evidenzia»: un tocco applica l'ultimo colore; pressione lunga (o nessun colore ancora) apre la riga dei colori */
+  let hlTimer = 0, hlLong = false;
+  const hlBtn = $('act-hl');
+  hlBtn.addEventListener('pointerdown', () => { hlLong = false; clearTimeout(hlTimer); hlTimer = setTimeout(() => { hlLong = true; toggleHl(true); }, 450); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) hlBtn.addEventListener(ev, () => clearTimeout(hlTimer));
+  hlBtn.addEventListener('click', () => {
+    if (hlLong) { hlLong = false; return; }
+    if (hlOpen) { toggleHl(false); return; }          // riga dei colori aperta: un tocco la chiude
+    if (lastColor == null) toggleHl(); else applyColor(lastColor);
+  });
+  $('act-cancel').addEventListener('click', () => clearSel());
   $('act-med').addEventListener('click', openEditorForSelection);
   $('act-copy').addEventListener('click', () => copyToClip(copyText()).then(ok => toast(ok ? 'Copiato' : 'Non riesco a copiare')));
   $('act-altro').addEventListener('click', () => toggleExpand());
@@ -1346,7 +1362,7 @@ async function consumeLink() {
 /* ---------- Avvio ---------- */
 async function start() {
   theme.initTheme();
-  accent.initAccent();
+  /* accento unico e fisso (--accent in app.css): l'accento per libro (core/accent.js) non viene più applicato */
   const linked = consumeLink();
   chapters.loadPassages();
   /* la sincronizzazione parte dopo la verifica del link (se c'è), così non invia con una chiave non ancora controllata */
@@ -1354,6 +1370,7 @@ async function start() {
   on('sync:error', msg => toast('Sincronizzazione: ' + msg, 4000));
   setIcon($('btn-hist'), 'clock');
   document.querySelectorAll('[data-ico]').forEach(n => setIcon(n, n.dataset.ico, n.classList.contains('ti') ? 24 : 18));
+  setupLargeTitle();
   buildDots();
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'sections.css';
   document.head.append(css);
@@ -1404,3 +1421,26 @@ async function announceUpdate() {
 let swReloadPending = false;
 function tryReload() { if (swReloadPending && $('editor').hidden) location.reload(); }
 start();
+
+/* Titolo grande che si riduce: nelle sezioni con titolo (Home, Cerca, Quaderno, Studio) la barra compatta in alto mostra il titolo
+   solo quando quello grande è uscito dallo schermo. Solo opacità e spostamento, con transizione CSS. */
+function setupLargeTitle() {
+  const nb = document.getElementById('navbar'), nbt = document.getElementById('nb-t'), pane = document.getElementById('pane');
+  if (!nb || !nbt || !pane) return;
+  let queued = false;
+  const update = () => {
+    queued = false;
+    if (document.body.dataset.sec === 'bibbia' || pane.hidden) { nb.classList.remove('on'); return; }
+    const t = pane.querySelector('.hm-title, .sec-title, .st-entry-title, .st-h1, #pane-title');
+    if (!t) { nb.classList.remove('on'); return; }
+    if (nbt.textContent !== t.textContent) nbt.textContent = t.textContent;
+    const limit = nb.offsetHeight + 6;
+    nb.classList.toggle('on', t.getBoundingClientRect().bottom < limit);
+  };
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
+  addEventListener('scroll', queue, {passive: true});
+  addEventListener('resize', queue);
+  new MutationObserver(queue).observe(pane, {childList: true, subtree: true});
+  new MutationObserver(queue).observe(document.body, {attributes: true, attributeFilter: ['data-sec']});
+  queue();
+}

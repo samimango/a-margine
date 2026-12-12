@@ -3,7 +3,7 @@
    Libreria visuale (copertine) raggiungibile dal selettore: ordine biblico o per categorie. */
 import {names, counts, parseRef, findBook, matchBooks, fmtRef, testamentLabel} from './core/bible.js';
 import {GENRES, cover} from './core/covers.js';
-import {openSheet, closeSheet, segmented} from './ui.js';
+import {openSheet, closeSheet, segmented, setIcon} from './ui.js';
 import {h} from './core/dom.js';
 
 /* «libro capitolo[,versetto]» in fondo al testo: il libro è il gruppo a sinistra (gv 3 → «gv», 1 cor 13 → «1 cor») */
@@ -20,9 +20,8 @@ function refCandidates(term) {
 
 /* Apre il selettore. cur = {b, c} della lettura; go(b, c, v) apre il passo; library() apre la libreria. */
 export function openPicker({cur, go, library}) {
-  openSheet({title: 'Scegli capitolo', dir: 'bottom', build: ({body, head}) => {
+  openSheet({title: 'Scegli capitolo', dir: 'bottom', build: ({body}) => {
     body.parentElement.classList.add('tall');        // foglio dal basso, quasi a schermo intero
-    head.remove();                                   // il titolo è dentro il pannello, con la ricerca
     const input = h('input', {class: 'pk-input', type: 'search', placeholder: 'Libro o riferimento, per esempio gv 3', 'aria-label': 'Cerca libro o riferimento', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'go', name: 'libro-cerca', 'data-form-type': 'other', 'data-lpignore': 'true', 'data-1p-ignore': ''});
     const direct = h('div', {class: 'pk-direct'});
     const list = h('div', {class: 'pk-list', role: 'list'});
@@ -49,7 +48,8 @@ export function openPicker({cur, go, library}) {
       const isOpen = open === b;
       const r = h('button', {class: 'row pk-book' + (b === cur.b ? ' on' : ''), type: 'button', dataset: {book: String(b)}, role: 'listitem'});
       r.setAttribute('aria-expanded', String(isOpen));
-      r.append(h('span', {class: 'grow', text: names[b]}), h('span', {class: 'dim', text: String(counts[b])}), h('span', {class: 'chev' + (isOpen ? ' up' : ''), 'aria-hidden': 'true'}));
+      const bi = h('span', {class: 'pk-ic', 'aria-hidden': 'true'}); setIcon(bi, 'book', 18);
+      r.append(bi, h('span', {class: 'grow', text: names[b]}), h('span', {class: 'dim', text: String(counts[b])}), h('span', {class: 'chev' + (isOpen ? ' up' : ''), 'aria-hidden': 'true'}));
       r.addEventListener('click', () => { open = open === b ? null : b; render(input.value); if (open === b) rowEl(b)?.scrollIntoView({block: 'start'}); });
       return r;
     }

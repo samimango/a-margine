@@ -274,7 +274,7 @@ def test_v2_barra_sezioni(env, dev):
     eq(pg.evaluate('document.querySelectorAll("#tabs [data-sec]").length'), 5, 'cinque sezioni')
     eq(pg.evaluate('[...document.querySelectorAll("#tabs .tl")].map(e=>e.textContent)'), ['Home', 'Bibbia', 'Cerca', 'Quaderno', 'Studio'], 'etichette')
     eq(pg.evaluate('document.querySelector("#tabs [aria-current]").dataset.sec'), 'bibbia', 'Bibbia attiva')
-    eq(pg.evaluate('getComputedStyle(document.querySelector("#tabs .ti svg")).width'), '24px' if dev == 'phone' else '22px', 'icone di linea')
+    eq(pg.evaluate('getComputedStyle(document.querySelector("#tabs .ti svg")).width'), '25px' if dev == 'phone' else '22px', 'icone di linea')
     check(pg.is_visible('#tabs') and pg.is_visible('#reader'), 'lettore con barra visibile')
     pg.click('#tabs [data-sec="quaderno"]'); pg.wait_for_timeout(120)
     pg.wait_for_selector('#pane .sec-title'); 

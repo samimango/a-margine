@@ -144,6 +144,6 @@ def test_v2_cerca_fuoco_sul_contenitore(env, dev):
     pg.click('#pane .sec-input'); pg.wait_for_timeout(150)
     eq(pg.evaluate('getComputedStyle(document.querySelector("#pane .sec-input")).outlineStyle'), 'none', 'nessun rettangolo sul campo')
     check(pg.evaluate('getComputedStyle(document.querySelector("#pane .sec-search")).boxShadow') != 'none', 'fuoco visibile sul contenitore')
-    eq(pg.evaluate('getComputedStyle(document.querySelector("#pane .sec-search")).borderRadius'), '12px', 'stesso raggio del contenitore')
+    eq(pg.evaluate('getComputedStyle(document.querySelector("#pane .sec-search")).borderRadius'), '10px', 'raggio del contenitore (10px, stile sobrio)')
     if dev == 'phone':
         pg.screenshot(path=str(harness.ROOT / 'demo' / 'cerca-fuoco-telefono.png'))

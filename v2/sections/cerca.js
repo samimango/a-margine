@@ -11,7 +11,7 @@ import * as notes from '../core/notes.js';
 import * as offline from '../offline.js';
 import {names, parseRef, fmtRef, norm, bounds} from '../core/bible.js';
 import {h} from '../core/dom.js';
-import {openSheet, closeSheet, segmented} from '../ui.js';
+import {openSheet, closeSheet, segmented, setIcon} from '../ui.js';
 
 const MAX_LOCAL = 200;
 
@@ -115,7 +115,12 @@ export function mount(el, ctx) {
 
   /* Pillole sotto il campo: una sola attiva. «Libro…» apre il foglio con l'elenco dei libri */
   function drawPills() {
-    const pill = (text, on, onTap) => h('button', {class: 'chip chip-text sec-pill' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on), text, on: {click: onTap}});
+    const pill = (text, on, onTap, ic) => {
+      const b = h('button', {class: 'chip chip-text sec-pill' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on), on: {click: onTap}});
+      if (ic) { const s = h('span', {class: 'sec-pill-ic', 'aria-hidden': 'true'}); setIcon(s, ic, 16); b.append(s); }
+      b.append(h('span', {text}));
+      return b;
+    };
     const setScope = (testament, book) => {
       st.testament = testament; st.book = book;
       drawPills();
@@ -125,7 +130,7 @@ export function mount(el, ctx) {
       pill('Tutta', st.testament === 'all' && st.book < 0, () => setScope('all', -1)),
       pill('Antico', st.testament === 'ot' && st.book < 0, () => setScope('ot', -1)),
       pill('Nuovo', st.testament === 'nt' && st.book < 0, () => setScope('nt', -1)),
-      pill(st.book >= 0 ? names[st.book] : 'Libro…', st.book >= 0, () => openBookSheet()));
+      pill(st.book >= 0 ? names[st.book] : 'Libro…', st.book >= 0, () => openBookSheet(), 'book'));
   }
 
   function renderEmpty() {
@@ -135,7 +140,8 @@ export function mount(el, ctx) {
       ? 'Cerca una parola o una frase nel testo della Bibbia.'
       : 'Cerca nelle tue meditazioni: una parola o una frase nel testo.';
     const how = 'Puoi anche scrivere un riferimento, per esempio «Rm 8,28».';
-    help.append(h('p', {class: 'sec-what', text: what}), h('p', {class: 'sec-what dim', text: how}));
+    const ico = h('span', {class: 'empty-ico', 'aria-hidden': 'true'}); setIcon(ico, 'search', 40);
+    help.append(ico, h('p', {class: 'sec-what', text: what}), h('p', {class: 'sec-what dim', text: how}));
     const recent = notes.recentSearches();
     if (recent.length) recentBox.append(h('p', {class: 'sec-sub', text: 'Ricerche recenti'}), h('div', {class: 'chips'}, ...recent.map(t => h('button', {class: 'chip chip-text', type: 'button', text: t, on: {click: () => { input.value = t; submit(); }}}))));
   }
@@ -145,14 +151,16 @@ export function mount(el, ctx) {
     const r = parseRef(q);
     if (!r) return;
     const b = h('button', {class: 'sec-row sec-goto', type: 'button'});
-    b.append(h('strong', {text: 'Vai a ' + fmtRef(r)}), h('span', {class: 'dim', text: 'Apri il passo nel lettore'}));
+    const ic = h('span', {class: 'sec-row-ic', 'aria-hidden': 'true'}); setIcon(ic, 'ref', 18);
+    b.append(ic, h('strong', {text: 'Vai a ' + fmtRef(r)}), h('span', {class: 'dim', text: 'Apri il passo nel lettore'}));
     b.addEventListener('click', () => ctx.openRef(r.book, r.ch, r.v1 ?? 1));
     jump.append(b);
   }
 
   function resultRow(ref, snippet, onTap, extra) {
     const r = h('button', {class: 'sec-row', type: 'button'});
-    r.append(h('strong', {class: 'sec-ref', text: ref}), h('span', {class: 'sec-snip'}, snippet));
+    const bk = h('span', {class: 'sec-row-ic', 'aria-hidden': 'true'}); setIcon(bk, 'book', 16);
+    r.append(h('span', {class: 'sec-ref-l'}, bk, h('strong', {class: 'sec-ref', text: ref})), h('span', {class: 'sec-snip'}, snippet));
     if (extra) r.append(extra);
     r.addEventListener('click', onTap);
     return r;

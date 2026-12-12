@@ -1,7 +1,7 @@
 /* Traduzioni (fase 5): seconda traduzione sul telefono (sotto ogni versetto) e colonne allineate su iPad e PC. */
 
 /* Telefono: la seconda traduzione è un blocco piccolo e grigio sotto il versetto */
-.cmp-line { display: block; margin: .05em 0 .35em; font-size: .78em; line-height: 1.45; color: var(--dim); font-family: var(--ui); }
+.cmp-line { display: block; margin: .05em 0 .35em; font-size: .8em; line-height: 1.5; color: var(--dim); font-family: var(--ui); }
 .cmp-tag { font-size: .85em; font-weight: 700; letter-spacing: .02em; margin-right: .35em; color: var(--dim); }
 
 /* Schermo largo (≥900 px): ogni riga è un versetto, due celle affiancate */
