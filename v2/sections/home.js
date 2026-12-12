@@ -5,8 +5,8 @@ import * as notes from '../core/notes.js';
 import * as chapters from '../core/chapters.js';
 import * as api from '../core/api.js';
 import * as theme from '../core/theme.js';
-import {names, abbr, counts, SECTIONS, fmtRef} from '../core/bible.js';
-import {groupOf} from '../groups.js';
+import {names, counts, SECTIONS, fmtRef} from '../core/bible.js';
+import {bookCover} from '../groups.js';
 import {segmented, closeSheet, setIcon} from '../ui.js';
 import * as dati from '../studio/dati.js';
 import {alerts, liveStatus, homeLine, openConflicts, openSyncStatus} from '../syncui.js';
@@ -53,10 +53,6 @@ function row(title, sub, onTap, value, ic) {
     h('span', {class: 'hm-row-main lr-main'}, h('span', {class: 'hm-row-t lr-t', text: title}), sub ? h('span', {class: 'hm-row-s lr-s', text: sub}) : null),
     value ? h('span', {class: 'hm-row-v lr-v', text: value}) : null);
 }
-/* Copertina tipografica in CSS: colore per gruppo di libri, nome in serif sul piatto, abbreviazione sul dorso */
-const bookCover = b => h('span', {class: 'bk-cover g-' + groupOf(b).id, 'aria-hidden': 'true'},
-  h('span', {class: 'bk-spine', text: abbr[b]}),
-  h('span', {class: 'bk-face'}, h('span', {class: 'bk-name' + (names[b].length > 9 ? ' long' : ''), text: names[b]})));
 const quiet = text => h('p', {class: 'hm-quiet', text});
 
 /* ---------- Stato di sincronizzazione, sempre in alto. Toccarla apre il foglio giusto:

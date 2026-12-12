@@ -470,6 +470,9 @@ function buildDots() {
     d.className = 'dot k' + i;
     d.dataset.i = String(i);
     d.setAttribute('aria-label', DOT_LABEL(i));
+    const disc = document.createElement('span'); disc.className = 'dd'; disc.setAttribute('aria-hidden', 'true');
+    const nm = document.createElement('span'); nm.className = 'dn'; nm.setAttribute('aria-hidden', 'true'); nm.textContent = colorNames[i];
+    d.append(disc, nm);
     d.addEventListener('click', () => applyColor(i));
     box.append(d);
   }

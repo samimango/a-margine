@@ -2,7 +2,8 @@
    separatori; un libro si espande nella griglia dei capitoli; «gv 3» o «Giovanni 3,16» vanno diretti.
    Libreria visuale (copertine) raggiungibile dal selettore: ordine biblico o per categorie. */
 import {names, counts, parseRef, findBook, matchBooks, fmtRef, testamentLabel} from './core/bible.js';
-import {GENRES, cover} from './core/covers.js';
+import {GENRES} from './core/covers.js';
+import {groupOf, GROUPS, bookCover} from './groups.js';
 import {openSheet, closeSheet, segmented, setIcon} from './ui.js';
 import {h} from './core/dom.js';
 
@@ -48,7 +49,7 @@ export function openPicker({cur, go, library}) {
       const isOpen = open === b;
       const r = h('button', {class: 'row pk-book' + (b === cur.b ? ' on' : ''), type: 'button', dataset: {book: String(b)}, role: 'listitem'});
       r.setAttribute('aria-expanded', String(isOpen));
-      const bi = h('span', {class: 'pk-ic', 'aria-hidden': 'true'}); setIcon(bi, 'book', 18);
+      const bi = h('span', {class: 'pk-ic g-' + groupOf(b).id, 'aria-hidden': 'true'}); setIcon(bi, 'book', 18);
       r.append(bi, h('span', {class: 'grow', text: names[b]}), h('span', {class: 'dim', text: String(counts[b])}), h('span', {class: 'chev' + (isOpen ? ' up' : ''), 'aria-hidden': 'true'}));
       r.addEventListener('click', () => { open = open === b ? null : b; render(input.value); if (open === b) rowEl(b)?.scrollIntoView({block: 'start'}); });
       return r;
@@ -98,7 +99,7 @@ export function openLibrary({go}) {
       grid.replaceChildren();
       const tile = b => {
         const t = h('button', {class: 'lib-tile', type: 'button', 'aria-label': names[b]});
-        t.append(cover(b, {w: 76, h: 108, title: true, r: 4}));
+        t.append(bookCover(b));
         t.append(h('span', {class: 'lib-name', text: names[b]}));
         t.addEventListener('click', () => { closeSheet(true); go(b, 1, 1); });
         return t;
@@ -110,7 +111,7 @@ export function openLibrary({go}) {
           grid.append(tile(b));
         }
       } else {
-        for (const g of GENRES) {
+        for (const g of GROUPS) {
           grid.append(h('p', {class: 'lib-sep', text: g.label}));
           for (let b = g.from; b <= g.to; b++) grid.append(tile(b));
         }

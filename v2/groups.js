@@ -1,3 +1,6 @@
+import {h} from './core/dom.js';
+import {names, abbr} from './core/bible.js';
+
 /* Gruppi di libri per le copertine e i quadrati-icona: Pentateuco, Storici, Poetici, Profeti, Vangeli, Lettere, Apocalisse.
    (Atti sta con i Vangeli: stessa mano, Luca.) Solo dati: i colori sono nel CSS (.g-<id>). */
 export const GROUPS = [
@@ -10,3 +13,8 @@ export const GROUPS = [
   {id: 'apoc', label: 'Apocalisse', from: 65, to: 65},
 ];
 export const groupOf = b => GROUPS.find(g => b >= g.from && b <= g.to) || GROUPS[0];
+
+/* Copertina tipografica in CSS: colore per gruppo di libri, nome in serif sul piatto, abbreviazione sul dorso */
+export const bookCover = b => h('span', {class: 'bk-cover g-' + groupOf(b).id, 'aria-hidden': 'true'},
+  h('span', {class: 'bk-spine', text: abbr[b]}),
+  h('span', {class: 'bk-face'}, h('span', {class: 'bk-name' + (names[b].length > 9 ? ' long' : ''), text: names[b]})));

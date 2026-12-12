@@ -11,7 +11,7 @@ import * as notes from '../core/notes.js';
 import * as offline from '../offline.js';
 import {names, parseRef, fmtRef, norm, bounds} from '../core/bible.js';
 import {h} from '../core/dom.js';
-import {openSheet, closeSheet, segmented, setIcon} from '../ui.js';
+import {openSheet, closeSheet, segmented, setIcon, emptyState} from '../ui.js';
 
 const MAX_LOCAL = 200;
 
@@ -140,8 +140,7 @@ export function mount(el, ctx) {
       ? 'Cerca una parola o una frase nel testo della Bibbia.'
       : 'Cerca nelle tue meditazioni: una parola o una frase nel testo.';
     const how = 'Puoi anche scrivere un riferimento, per esempio «Rm 8,28».';
-    const ico = h('span', {class: 'empty-ico', 'aria-hidden': 'true'}); setIcon(ico, 'search', 40);
-    help.append(ico, h('p', {class: 'sec-what', text: what}), h('p', {class: 'sec-what dim', text: how}));
+    help.append(emptyState({icon: 'search', title: st.tab === 'bible' ? 'Cerca nella Bibbia' : 'Cerca nelle meditazioni', text: what + ' ' + how}));
     const recent = notes.recentSearches();
     if (recent.length) recentBox.append(h('p', {class: 'sec-sub', text: 'Ricerche recenti'}), h('div', {class: 'chips'}, ...recent.map(t => h('button', {class: 'chip chip-text', type: 'button', text: t, on: {click: () => { input.value = t; submit(); }}}))));
   }
@@ -342,7 +341,6 @@ export function mount(el, ctx) {
   drawScope();
   drawPills();
   renderEmpty();
-  setTimeout(() => { if (!el.hidden && !input.value) input.focus({preventScroll: true}); }, 0);
   /* se la sezione cambia da fuori, lo stato vuoto resta corretto */
   return {unmount() { clearTimeout(timer); st.run++; }};
 }
