@@ -7,8 +7,7 @@ import * as chapters from '../core/chapters.js';
 import {names, colorNames, bmRef, parseRef} from '../core/bible.js';
 import {on} from '../core/bus.js';
 import {h, shortText} from '../core/dom.js';
-import {segmented, openSheet, closeSheet, toast, setIcon} from '../ui.js';
-const emptyIcon = name => { const s = h('span', {class: 'empty-ico', 'aria-hidden': 'true'}); setIcon(s, name, 40); return s; };
+import {segmented, openSheet, closeSheet, toast, setIcon, emptyState, confirmDialog} from '../ui.js';
 import * as editor from '../editor.js';
 import {alerts} from '../syncui.js';
 
@@ -23,6 +22,9 @@ const textOfNote = id => {
   for (let n = f; n <= (t ?? f); n++) { const x = chapters.textOf(b + '.' + c + '.' + n); if (x) out.push(x); }
   return out.join(' ');
 };
+/* Anteprima: il testo dopo il titolo (prima riga), senza segni di formattazione */
+const cleanLine = t => t.replace(/^[#>\-\s*_]+/, '').replace(/\*\*|__/g, '').trim();
+const previewOf = t => { const ls = String(t || '').split('\n').map(cleanLine).filter(Boolean); return ls.slice(1).join(' · '); };
 const byBook = (x, y) => (x.b ?? 999) - (y.b ?? 999) || (x.c ?? 0) - (y.c ?? 0) || (x.f ?? 0) - (y.f ?? 0);
 
 let offs = [];
@@ -34,13 +36,16 @@ export function mount(el, ctx) {
   el.replaceChildren();
   el.classList.add('sec', 'sec-quaderno');
   lastEl = el;
-  const st = {tab: 'med', sort: 'date', edit: false};
+  const st = {tab: 'med', sort: 'date', edit: false, q: ''};
   const tabs = h('div', {class: 'segwrap'});
   const body = h('div', {class: 'sec-body'});
+  const search = h('input', {class: 'q-search', type: 'search', placeholder: 'Cerca nelle meditazioni', 'aria-label': 'Cerca nelle meditazioni', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'search', name: 'q-cerca', 'data-form-type': 'other', 'data-lpignore': 'true'});
+  const searchWrap = h('div', {class: 'q-searchwrap'}, search);
+  search.addEventListener('input', () => { st.q = search.value.trim().toLowerCase(); draw(); });
   const add = h('button', {class: 'q-add', type: 'button', 'aria-label': 'Nuova meditazione', text: '+', on: {click: newMeditation}});
   /* Avvisi di sincronizzazione: conflitti da confrontare e meditazioni non salvate su Google (sparisce da sé) */
   const notice = alerts(id => openNote(id));
-  el.append(h('div', {class: 'sec-col'}, h('div', {class: 'q-head'}, h('h1', {class: 'sec-title', text: 'Quaderno'}), add), notice, tabs, body));
+  el.append(h('div', {class: 'sec-col'}, h('div', {class: 'q-head'}, h('h1', {class: 'sec-title', text: 'Quaderno'}), add), notice, tabs, searchWrap, body));
 
   const openNote = (id) => {
     const [b, c, f, t] = id.startsWith('free.') ? [null, null, 1, 1] : [...idParts(id).slice(0, 4)];
@@ -50,6 +55,14 @@ export function mount(el, ctx) {
   function drawTabs() {
     tabs.replaceChildren(segmented([['med', 'Meditazioni'], ['col', 'Evidenziati'], ['bm', 'Segnalibri']], st.tab, v => { st.tab = v; st.edit = false; draw(); drawTabs(); }, 'Quaderno'));
     add.hidden = st.tab !== 'med';
+  }
+  const syncSearch = () => { searchWrap.hidden = st.tab !== 'med' || !notes.noteIds().length; };
+  /* Eliminare una meditazione: dal menu «…» della riga, sempre con conferma */
+  async function removeNote(id, title) {
+    const ok = await confirmDialog({title: 'Elimina questa meditazione?', text: '«' + title + '» verrà eliminata e non si può recuperare.'});
+    if (!ok) return;
+    notes.saveNote(id, {note: ''});
+    toast('Meditazione eliminata');
   }
 
   /* «+»: una meditazione su un passo (riferimento scritto come nel selettore) oppure libera.
@@ -82,20 +95,32 @@ export function mount(el, ctx) {
   function medRow(id) {
     const rec = notes.record(id);
     const [b, c, f] = id.startsWith('free.') ? [null, null, 0] : idParts(id);
+    const title = firstLine(rec.note), prev = previewOf(rec.note);
+    const item = h('div', {class: 'q-item'});
     const r = h('button', {class: 'row q-row', type: 'button'});
-    const txt = h('span', {class: 'grow'}, h('span', {class: 'q-title', text: firstLine(rec.note)}), h('span', {class: 'q-meta', text: [notes.ref(id), dayFmt(rec.t)].filter(Boolean).join(' · ')}));
-    // il segno del colore occupa sempre lo stesso spazio, così i titoli restano allineati
-    // senza colore niente segno e niente rientro: solo se il colore c'è
+    const meta = [notes.ref(id) || 'Libera', dayFmt(rec.t)].filter(Boolean).join(' · ');
+    const txt = h('span', {class: 'grow'}, h('span', {class: 'q-title', text: title}), ...(prev ? [h('span', {class: 'q-prev', text: prev})] : []), h('span', {class: 'q-meta', text: meta}));
     if (rec.color != null) r.append(h('span', {class: 'dot k' + rec.color, 'aria-hidden': 'true'}));
     r.append(txt);
     r.addEventListener('click', () => openNote(id));
-    return {node: r, b, c, f, t: rec.t || 0, color: rec.color ?? 9};
+    const more = h('button', {class: 'q-more', type: 'button', 'aria-label': 'Altre azioni: ' + title});
+    setIcon(more, 'more', 20);
+    more.addEventListener('click', () => openSheet({title: 'Meditazione', build: ({body: sb, close}) => {
+      const del = h('button', {class: 'row sw q-danger', type: 'button', text: 'Elimina…'});
+      del.addEventListener('click', () => { close(true); removeNote(id, title); });
+      sb.append(h('p', {class: 'hint', text: title}), del);
+    }}));
+    item.append(r, more);
+    return {node: item, b, c, f, t: rec.t || 0, color: rec.color ?? 9, hay: (rec.note + ' ' + meta).toLowerCase()};
   }
   function drawMed() {
-    const ids = notes.noteIds();
+    const all = notes.noteIds();
+    syncSearch();
+    if (!all.length) { body.append(emptyState({icon: 'notebook', title: 'Nessuna meditazione', text: 'Nel lettore seleziona un versetto e tocca «Nota», oppure scrivi una meditazione libera.', action: 'Scrivi una meditazione', onAction: newMeditation})); return; }
     body.append(segmented([['date', 'Per data'], ['book', 'Per libro'], ['color', 'Per colore']], st.sort, v => { st.sort = v; draw(); }, 'Ordina le meditazioni'));
-    if (!ids.length) { body.append(emptyIcon('notebook'), h('p', {class: 'q-empty', text: 'Nessuna meditazione ancora.'}), h('p', {class: 'q-empty dim', text: 'Per scriverne una, seleziona uno o più versetti nel lettore e tocca «Nota».'})); return; }
-    const rows = ids.map(medRow);
+    let rows = all.map(medRow);
+    if (st.q) rows = rows.filter(x => x.hay.includes(st.q));
+    if (!rows.length) { body.append(emptyState({icon: 'search', title: 'Nessun risultato', text: 'Nessuna meditazione contiene «' + search.value.trim() + '».'})); return; }
     if (st.sort === 'date') {
       rows.sort((x, y) => y.t - x.t);
       body.append(h('div', {class: 'q-list'}, ...rows.map(x => x.node)));
@@ -127,7 +152,7 @@ export function mount(el, ctx) {
     ren.addEventListener('click', () => renameLabel(i));
     head.append(ren);
     body.append(head);
-    if (!ids.length) { body.append(emptyIcon('hl'), h('p', {class: 'q-empty dim', text: 'Nessun versetto con questo colore.'})); return; }
+    if (!ids.length) { body.append(h('p', {class: 'q-empty dim', text: 'Nessun versetto con questo colore.'})); return; }
     const list = h('div', {class: 'q-list'});
     for (const id of ids) {
       const [b, c, v] = idParts(id);
@@ -174,7 +199,7 @@ export function mount(el, ctx) {
       bar.append(mod);
     }
     body.append(bar);
-    if (!list.length) { body.append(emptyIcon('bm'), h('p', {class: 'q-empty', text: 'Nessun segnalibro.'}), h('p', {class: 'q-empty dim', text: 'Seleziona un versetto nel lettore e tocca «Segnalibro».'})); return; }
+    if (!list.length) { body.append(emptyState({icon: 'bm', title: 'Nessun segnalibro', text: 'Seleziona un versetto nel lettore e tocca «Segnalibro».'})); return; }
     const box = h('div', {class: 'q-list'});
     for (const m of list) {
       const [b, c, v] = m;
@@ -196,6 +221,7 @@ export function mount(el, ctx) {
   function draw() {
     if (!el.isConnected || el.hidden) return;
     body.replaceChildren();
+    syncSearch();
     if (st.tab === 'med') drawMed();
     else if (st.tab === 'col') drawCol();
     else drawBm();

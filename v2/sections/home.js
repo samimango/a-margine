@@ -5,8 +5,8 @@ import * as notes from '../core/notes.js';
 import * as chapters from '../core/chapters.js';
 import * as api from '../core/api.js';
 import * as theme from '../core/theme.js';
-import {cover} from '../core/covers.js';
-import {names, counts, SECTIONS, fmtRef} from '../core/bible.js';
+import {names, abbr, counts, SECTIONS, fmtRef} from '../core/bible.js';
+import {groupOf} from '../groups.js';
 import {segmented, closeSheet, setIcon} from '../ui.js';
 import * as dati from '../studio/dati.js';
 import {alerts, liveStatus, homeLine, openConflicts, openSyncStatus} from '../syncui.js';
@@ -44,16 +44,19 @@ function build(ctx) {
 }
 
 const section = (title, body) => h('section', {class: 'hm-sec'}, h('h2', {class: 'hm-sec-t', text: title}), body);
-const group = items => h('div', {class: 'hm-group'}, items);
+const group = items => h('div', {class: 'hm-group list-group'}, items);
 function row(title, sub, onTap, value, ic) {
-  const box = ic ? h('span', {class: 'hm-row-ic', 'aria-hidden': 'true'}) : null;
+  const box = ic ? h('span', {class: 'hm-row-ic lr-ic', 'aria-hidden': 'true'}) : null;
   if (box) setIcon(box, ic, 20);
-  return h('button', {class: 'hm-row', type: 'button', on: {click: onTap}},
+  return h('button', {class: 'hm-row list-row nav', type: 'button', on: {click: onTap}},
     box,
-    h('span', {class: 'hm-row-main'}, h('span', {class: 'hm-row-t', text: title}), sub ? h('span', {class: 'hm-row-s', text: sub}) : null),
-    value ? h('span', {class: 'hm-row-v', text: value}) : null,
-    h('span', {class: 'chev', 'aria-hidden': 'true'}));
+    h('span', {class: 'hm-row-main lr-main'}, h('span', {class: 'hm-row-t lr-t', text: title}), sub ? h('span', {class: 'hm-row-s lr-s', text: sub}) : null),
+    value ? h('span', {class: 'hm-row-v lr-v', text: value}) : null);
 }
+/* Copertina tipografica in CSS: colore per gruppo di libri, nome in serif sul piatto, abbreviazione sul dorso */
+const bookCover = b => h('span', {class: 'bk-cover g-' + groupOf(b).id, 'aria-hidden': 'true'},
+  h('span', {class: 'bk-spine', text: abbr[b]}),
+  h('span', {class: 'bk-face'}, h('span', {class: 'bk-name' + (names[b].length > 9 ? ' long' : ''), text: names[b]})));
 const quiet = text => h('p', {class: 'hm-quiet', text});
 
 /* ---------- Stato di sincronizzazione, sempre in alto. Toccarla apre il foglio giusto:
@@ -68,22 +71,26 @@ function syncRow(ctx) {
   return liveStatus(el, homeLine);
 }
 
+const verseSeen = new Map();
 /* ---------- Riprendi la lettura: capitolo e versetto dell'ultima posizione (margine.pos), un tocco apre il lettore lì ---------- */
 function resume(ctx) {
   const [b, c, v] = notes.pos();
   const ref = names[b] + ' ' + c + ',' + v;
   const card = h('button', {class: 'hm-resume', type: 'button', 'aria-label': 'Riprendi da ' + ref, on: {click: () => ctx.openRef(b, c, v)}});
   const title = h('span', {class: 'hm-resume-t', text: ref});
-  const verse = h('span', {class: 'hm-resume-v'});
+  const verse = h('span', {class: 'hm-resume-v', hidden: true});
   const readSoFar = Object.keys(notes.readMap()).filter(k => k.startsWith(b + '.')).length;
   const pct = Math.min(100, Math.round(readSoFar / counts[b] * 100));
   const bar = h('span', {class: 'hm-bar', role: 'progressbar', 'aria-label': 'Avanzamento del libro', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct)},
     h('span', {class: 'hm-bar-in', style: {width: pct + '%'}}));
   const count = h('span', {class: 'hm-resume-s', text: readSoFar + ' di ' + counts[b] + ' capitoli letti'});
   card.append(title, verse, bar, count);
+  const key = b + '.' + c + '.' + v;
+  const show = t => { verse.textContent = t.length > 120 ? t.slice(0, 120) + '…' : t; verse.hidden = false; };
+  if (verseSeen.has(key)) show(verseSeen.get(key));    // già visto: la carta ha subito l'altezza giusta (lo scorrimento resta com'era)
   chapters.cached(b, c).then(m => {
-    const t = m && m[b + '.' + c + '.' + v];          // il versetto di quella posizione
-    if (t) verse.textContent = t.length > 120 ? t.slice(0, 120) + '…' : t;
+    const t = m && m[key];                              // il versetto di quella posizione; se manca, la carta resta stretta
+    if (t) { verseSeen.set(key, t); show(t); }
   }).catch(() => {});
   return card;
 }
@@ -99,11 +106,10 @@ function meditations(ctx) {
     const [bk, ch] = id.split('.').map(Number);
     const [f, t] = notes.bounds(id);
     const txt = rec.note || '';
-    return h('button', {class: 'hm-row', type: 'button', on: {click: () => ctx.openNote(id)}},
-      h('span', {class: 'hm-row-main'},
-        h('span', {class: 'hm-row-t', text: fmtRef({book: bk, ch, v1: f, v2: t})}),
-        h('span', {class: 'hm-row-s', text: txt.length > 90 ? txt.slice(0, 90) + '…' : txt})),
-      h('span', {class: 'chev', 'aria-hidden': 'true'}));
+    return h('button', {class: 'hm-row list-row nav', type: 'button', on: {click: () => ctx.openNote(id)}},
+      h('span', {class: 'hm-row-main lr-main'},
+        h('span', {class: 'hm-row-t lr-t', text: id.startsWith('free.') ? 'Meditazione libera' : fmtRef({book: bk, ch, v1: f, v2: t})}),
+        h('span', {class: 'hm-row-s lr-s', text: txt.length > 90 ? txt.slice(0, 90) + '…' : txt})));
   }));
 }
 
@@ -112,7 +118,7 @@ function library(ctx) {
   const strip = h('div', {class: 'hm-covers'});
   for (let b = 0; b < names.length; b++) {
     strip.append(h('button', {class: 'hm-cov', type: 'button', 'aria-label': names[b], on: {click: () => ctx.openRef(b, 1, 1)}},
-      cover(b, {w: 64, h: 90, title: false}), h('span', {class: 'hm-cov-n', text: names[b]})));
+      bookCover(b), h('span', {class: 'hm-cov-n', text: names[b]})));
   }
   const allIc = h('span', {class: 'hm-all-ic', 'aria-hidden': 'true'});
   setIcon(allIc, 'list', 18);

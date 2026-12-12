@@ -218,3 +218,36 @@ export function segmented(options, current, onPick, label) {
   }
   return wrap;
 }
+
+/* Stato vuoto (componente .empty-state): icona, titolo, testo e, se serve, un'azione. */
+export function emptyState({icon: name, title, text, action, onAction}) {
+  const box = document.createElement('div');
+  box.className = 'empty-state';
+  if (name) { const t = document.createElement('template'); t.innerHTML = icon(name, 44); box.append(...t.content.children); }
+  const h = document.createElement('p'); h.className = 'es-t'; h.textContent = title; box.append(h);
+  if (text) { const p = document.createElement('p'); p.className = 'es-s'; p.textContent = text; box.append(p); }
+  if (action) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn tinted'; b.textContent = action; b.addEventListener('click', () => onAction?.()); box.append(b); }
+  return box;
+}
+
+/* Conferma (finestra al centro, sopra a tutto): mai cancellare in silenzio. Restituisce una promessa true/false. */
+export function confirmDialog({title, text = '', ok = 'Elimina', cancel = 'Annulla', danger = true}) {
+  return new Promise(resolve => {
+    const wrap = document.createElement('div');
+    wrap.className = 'dlg'; wrap.setAttribute('role', 'alertdialog'); wrap.setAttribute('aria-modal', 'true');
+    const scrim = document.createElement('div'); scrim.className = 'dlg-scrim';
+    const box = document.createElement('div'); box.className = 'dlg-box';
+    const t = document.createElement('p'); t.className = 'dlg-t'; t.textContent = title; t.id = 'dlg-t-' + Date.now(); wrap.setAttribute('aria-labelledby', t.id);
+    const row = document.createElement('div'); row.className = 'dlg-btns';
+    const no = document.createElement('button'); no.type = 'button'; no.className = 'dlg-no'; no.textContent = cancel;
+    const yes = document.createElement('button'); yes.type = 'button'; yes.className = 'dlg-yes' + (danger ? ' danger' : ''); yes.textContent = ok;
+    row.append(no, yes); box.append(t);
+    if (text) { const p = document.createElement('p'); p.className = 'dlg-s'; p.textContent = text; box.append(p); }
+    box.append(row); wrap.append(scrim, box); document.body.append(wrap);
+    const done = v => { document.removeEventListener('keydown', onKey, true); wrap.remove(); resolve(v); };
+    const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
+    document.addEventListener('keydown', onKey, true);
+    no.addEventListener('click', () => done(false)); scrim.addEventListener('click', () => done(false)); yes.addEventListener('click', () => done(true));
+    no.focus();
+  });
+}

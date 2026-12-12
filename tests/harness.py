@@ -99,10 +99,21 @@ PHONE = dict(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_
 DESK = dict(viewport={'width': 1280, 'height': 800})
 
 
+SEED_JS = '''() => new Promise(res => {
+  const rq = indexedDB.open('margine-cache', 1);
+  rq.onupgradeneeded = () => rq.result.createObjectStore('chapters');
+  rq.onsuccess = () => {
+    const db = rq.result, tx = db.transaction('chapters', 'readwrite');
+    tx.objectStore('chapters').put({text: {'42.1.1': 'Nel principio era la Parola, e la Parola era con Dio, e la Parola era Dio.', '42.1.2': 'Essa era nel principio con Dio.'}, saved: Date.now()}, '42.1');
+    tx.oncomplete = () => { db.close(); res(true); };
+  };
+  rq.onerror = () => res(false);
+})'''
+
 class Env:
     def __init__(s, br):
         s.br = br; s.ctxs = []; s.errs = []; s.srvs = []
-    def new(s, device='phone', srv=None, configured=True, storage=None, dark=False, init=None, sw='block', url='/', wait='#greet', locale='it-IT'):
+    def new(s, device='phone', srv=None, configured=True, storage=None, dark=False, init=None, sw='block', url='/', wait='#greet', locale='it-IT', sample=True):
         own = srv is None
         srv = srv or Srv()
         if own: s.srvs.append(srv)
@@ -119,6 +130,11 @@ class Env:
         if seed:
             pg.add_init_script('if(!sessionStorage.__seeded){sessionStorage.__seeded=1;' + ';'.join(f'localStorage.setItem({json.dumps(k)},{json.dumps(v)})' for k, v in seed.items()) + '}')
         if init: pg.add_init_script(init)
+        if sample and not configured and url.startswith('/v2'):
+            # La v2 non mostra mai il testo di esempio come capitolo vero: i test che hanno bisogno di un capitolo senza rete
+            # lo mettono prima nella cache del dispositivo (Giovanni 1, come farebbe un capitolo già letto). sample=False = nessun testo.
+            pg.goto('http://localhost/v2/version.js')
+            pg.evaluate(SEED_JS)
         pg.goto('http://localhost' + url)
         if wait: pg.wait_for_selector(wait); pg.wait_for_timeout(250)
         return pg

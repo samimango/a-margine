@@ -72,7 +72,7 @@ function applyLook() {
 }
 
 /* ---------- Testo ---------- */
-/* Testo di un capitolo: cache → rete (se collegati) → testo importato o di prova. null se non c'è nulla. */
+/* Testo di un capitolo: cache → rete (se collegati) → testo importato a mano. Mai il testo di esempio di core/chapters.js: senza fonte vera il capitolo risulta non raggiungibile (null). */
 async function loadText(b, c) {
   let m = null;
   try { m = await chapters.cached(b, c); } catch { m = null; }
@@ -81,7 +81,7 @@ async function loadText(b, c) {
   }
   if (!m) {
     m = {};
-    for (const [id, t] of Object.entries({...chapters.sampleText(), ...chapters.passages})) if (id.startsWith(b + '.' + c + '.')) m[id] = t;
+    for (const [id, t] of Object.entries(chapters.passages)) if (id.startsWith(b + '.' + c + '.')) m[id] = t;
     if (!Object.keys(m).length) m = null;
   }
   await tr.ensure(b);                       // traduzione principale e di confronto di questo libro
