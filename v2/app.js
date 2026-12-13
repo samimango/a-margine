@@ -41,6 +41,7 @@ const rvTextOf = (b, c, n) => TEXT[idOf(b, c, n)] ?? chapters.textOf(idOf(b, c, 
 const textFor = (id, b, c, n) => (id === tr.MAIN ? rvTextOf(b, c, n) : tr.textOf(id, b, c, n));
 const verseTextOf = (b, c, n) => textFor(tr.primary(), b, c, n);
 let navSeq = 0, tail = null, lastY = 0, barsOff = false, expanded = false, returnTo = null, posTimer = 0, trackRaf = 0;
+let navBusy = false;                     // true mentre go() aspetta il capitolo nuovo
 let pendingV = 0;                       // versetto da raggiungere quando il lettore torna visibile
 let sec = 'bibbia', readerY = 0;          // sezione visibile e posizione della lettura quando si è in un'altra sezione
 let sel = new Set(), selKey = null, moreObs = null, userGesture = false;
@@ -293,8 +294,12 @@ async function go(b, c, v = 1, {keepReturn = false, restore = false} = {}) {
   S.b = b; S.c = c; S.v = v;
   if (!keepReturn) hideBack();
   clearSel();                                   // il testo vecchio resta a vista finché mount() non ha il capitolo nuovo
-  const ok = await mount(b, c, token, false);
+  navBusy = true;                               // finché il capitolo nuovo non è montato, lo scorrimento non deve leggere la posizione dal testo vecchio
+  let ok = false;
+  try { ok = await mount(b, c, token, false); }
+  finally { if (token === navSeq) navBusy = false; }
   if (token !== navSeq) return;
+  S.b = b; S.c = c; S.v = v;                    // la destinazione resta questa anche se nel frattempo è arrivato un evento di scorrimento
   if (ok) { notes.addRecent(b, c); remember(b, c); notes.markDay(); }
   if (ok && !restore && sec === 'bibbia') markRead();     // riaprire il lettore all'avvio non conta come lettura
   observeMore();
@@ -355,6 +360,7 @@ function savePos() { notes.setPos(S.b, S.c, S.v); }
 function trackScroll() {
   cancelAnimationFrame(trackRaf);
   trackRaf = requestAnimationFrame(() => {
+    if (navBusy) return;                          // si sta aprendo un altro capitolo: il testo a schermo è ancora quello vecchio
     const probe = topPad();
     let chapterEl = null;
     for (const s of $('text').querySelectorAll('.chap')) { if (s.getBoundingClientRect().top <= probe + 20) chapterEl = s; else break; }

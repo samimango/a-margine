@@ -85,6 +85,7 @@ export function createMap({places, bible, onSelect, reduceMotion = false}) {
   let W = 0, H = 0, dirty = true, raf = 0, filter = {period: 'tutti', tipo: 'tutti'}, selected = null, layout = [], tileTimer = 0, anim = 0;
   const pointers = new Map();
   let gesture = null;
+  let route = null;                                // viaggio in mostra: {ids:Set, marks:[{wx,wy,node,first}], onStop}
   const tiles = new Map();                         // chiave → img
   const tileState = {loaded: 0, errors: 0, failed: false};
   const meta = new Map();                          // id → {p, prio, per:Set, node, dot, lbl}
@@ -143,6 +144,10 @@ export function createMap({places, bible, onSelect, reduceMotion = false}) {
   }
   const tileBox = el('div', 'f-mondo-tiles', {'aria-hidden': 'true'});
   const ptsBox = el('div', 'f-mondo-pts');
+  /* viaggio: la linea sta nel disegno (coordinate del mondo), i numeri delle tappe sopra i punti */
+  const routeP = svg('path', {class: 'f-mondo-route', d: '', 'vector-effect': 'non-scaling-stroke'});
+  world.append(routeP);
+  const routeBox = el('div', 'f-mondo-route-pts', {'aria-hidden': 'true'});
   const mkBtn = (cls, label, txt) => { const b = el('button', 'f-mondo-btn ' + cls, {type: 'button', 'aria-label': label, title: label}); b.textContent = txt; return b; };
   const bPlus = mkBtn('plus', 'Ingrandisci', '+'), bMinus = mkBtn('minus', 'Riduci', '−'), bHome = mkBtn('home', 'Posizione iniziale: Terra Santa', '⌖');
   const ctl = el('div', 'f-mondo-ctl'); ctl.append(bHome, bMinus, bPlus);
@@ -158,7 +163,7 @@ export function createMap({places, bible, onSelect, reduceMotion = false}) {
   const zMax = () => (relief ? Z_MAX_RELIEF : Z_MAX);   // con il rilievo acceso lo zoom si ferma a 10
   const bRel = el('button', 'f-mondo-rel', {type: 'button', 'aria-pressed': String(relief), 'aria-label': 'Mostra il rilievo', title: 'Rilievo'}); bRel.textContent = 'Rilievo';
   root.classList.toggle('rilievo', relief);
-  root.append(drawBase, tileBox, drawTop, ptsBox, scale, ctl, bRel);
+  root.append(drawBase, tileBox, drawTop, ptsBox, routeBox, scale, ctl, bRel);
   root.dataset.livello = 'nessuno';
 
   /* ---------- punti ---------- */
@@ -193,7 +198,7 @@ export function createMap({places, bible, onSelect, reduceMotion = false}) {
     if (filter.livello !== 'nessuno') return m.p.tipo !== 'città' || view.z >= CITY_ZOOM_FULL || m.p.id === 'gerusalemme' || (MAIN_CITIES[filter.livello] || []).includes(m.p.id);
     return view.z >= IMP_ZOOM[m.imp];
   };
-  const allowed = m => m.p.livello ? m.p.livello === filter.livello : (filter.period === 'tutti' || m.per.has(filter.period)) && (filter.tipo === 'tutti' || (filter.tipo === 'città' ? m.p.tipo === 'città' : filter.tipo === 'monti' ? m.p.tipo === 'monte' : filter.tipo === 'acque' ? m.p.tipo === 'acqua' : true)) && levelShown(m);
+  const allowed = m => route ? route.ids.has(m.p.id) : m.p.livello ? m.p.livello === filter.livello : (filter.period === 'tutti' || m.per.has(filter.period)) && (filter.tipo === 'tutti' || (filter.tipo === 'città' ? m.p.tipo === 'città' : filter.tipo === 'monti' ? m.p.tipo === 'monte' : filter.tipo === 'acque' ? m.p.tipo === 'acqua' : true)) && levelShown(m);
 
   /* ---------- rendering ---------- */
   const Wz = () => WORLD * 2 ** view.z;
@@ -210,11 +215,29 @@ export function createMap({places, bible, onSelect, reduceMotion = false}) {
     const s = Wz(), k = s / BASE, tx = W / 2 - view.x * s, ty = H / 2 - view.y * s;
     world.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${k})`);
     layoutPoints(s);
+    positionRoute();
     positionTiles(s);
     updateScale();
     scheduleTiles();
   }
 
+  function positionRoute() {
+    if (!route) return;
+    for (const m of route.marks) {
+      const [sx, sy] = toScreen(m.wx, m.wy), vis = sx > -20 && sx < W + 20 && sy > -20 && sy < H + 20;
+      m.sx = sx; m.sy = sy; m.vis = vis;
+      m.node.hidden = !vis;
+      if (vis) m.node.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
+    }
+  }
+  /* inquadra un riquadro di longitudini e latitudini con un po' di margine */
+  function fitBox(lo0, la0, lo1, la1, zCap = 9) {
+    const padX = 70, padY = 80;
+    const zx = Math.log2(Math.max(60, W - padX) * 360 / (WORLD * Math.max(lo1 - lo0, 0.05)));
+    const zy = Math.log2(Math.max(60, H - padY) / (WORLD * Math.max(ny(la0) - ny(la1), 2e-4)));
+    const cy = (ny(la0) + ny(la1)) / 2;
+    return [(lo0 + lo1) / 2, Math.atan(Math.sinh(Math.PI * (1 - 2 * cy))) * 180 / Math.PI, clamp(Math.min(zx, zy), Z_MIN, zCap)];
+  }
   function layoutPoints(s) {
     const placed = reserved(), pad = 30, maxShown = Math.round(clamp(8 + (view.z - 3.4) * 10, 14, 110));
     layout = []; let shown = 0;
@@ -240,7 +263,7 @@ export function createMap({places, bible, onSelect, reduceMotion = false}) {
             sx = cx; sy = cy; lr = r; vis = true; break;
           }
         }
-      } else if (force || (shown < maxShown && allowed(m) && view.z >= m.minZ && !(m.p.tipo === 'regione' && view.z > 9.6))) {
+      } else if (force || (route && route.ids.has(m.p.id)) || (shown < maxShown && allowed(m) && view.z >= m.minZ && !(m.p.tipo === 'regione' && view.z > 9.6))) {
         [sx, sy] = toScreen(m.wx, m.wy);
         if (m.alts.length && !force) {
           /* se l'etichetta principale non ha posto, prova le alternative (l'ancora resta sul mare o sul lago) */
@@ -463,6 +486,12 @@ export function createMap({places, bible, onSelect, reduceMotion = false}) {
 
   /* tocco: il punto o l'etichetta più vicini */
   function tap(sx, sy) {
+    /* con un viaggio in mostra vince la tappa più vicina al dito */
+    if (route) {
+      let hit = null, hd = 26;
+      for (const m of route.marks) { if (!m.vis) continue; const d = Math.hypot(m.sx - sx, m.sy - sy); if (d < hd) { hd = d; hit = m; } }
+      if (hit) { route.onStop?.(hit.first); return; }
+    }
     /* prima le aree: il nome di una regione, se toccato, vince su una città vicina */
     const area = layout.find(m => m.p.livello && m.lr && sx >= m.lr[0] - 6 && sx <= m.lr[2] + 6 && sy >= m.lr[1] - 8 && sy <= m.lr[3] + 8);
     if (area) { select(area.p.id); onSelect?.(area.p); return; }
@@ -492,6 +521,33 @@ export function createMap({places, bible, onSelect, reduceMotion = false}) {
       invalidate();
     },
     select, selectedId: () => selected,
+    /* Viaggio: stops = [{id, lon, lat}] nell'ordine delle tappe (null lo toglie). Un luogo visitato più volte ha un solo segno con i suoi numeri. */
+    setRoute(stops, {incerto = false, onStop = null} = {}) {
+      routeBox.replaceChildren();
+      if (!stops || !stops.length) { route = null; routeP.setAttribute('d', ''); root.classList.remove('route-on'); selected = null; invalidate(); return; }
+      const byId = new Map();
+      stops.forEach((st, i) => {
+        let m = byId.get(st.id);
+        if (!m) { m = {id: st.id, wx: nx(st.lon), wy: ny(st.lat), nums: [], first: i, node: el('span', 'f-mondo-stop', {hidden: ''}), vis: false, sx: 0, sy: 0}; byId.set(st.id, m); routeBox.append(m.node); }
+        m.nums.push(i + 1);
+      });
+      for (const m of byId.values()) m.node.textContent = m.nums.length > 2 ? m.nums[0] + '…' : m.nums.join('·');
+      route = {ids: new Set(byId.keys()), marks: [...byId.values()], onStop};
+      routeP.setAttribute('d', stops.map((st, i) => (i ? 'L' : 'M') + (nx(st.lon) * BASE).toFixed(1) + ' ' + (ny(st.lat) * BASE).toFixed(1)).join(''));
+      routeP.classList.toggle('incerto', Boolean(incerto));
+      root.classList.add('route-on');
+      selected = null;
+      const lons = stops.map(st => st.lon), lats = stops.map(st => st.lat);
+      if (W) flyTo(...fitBox(Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)));
+      invalidate();
+    },
+    /* mette in evidenza la tappa i (0 = prima) e la porta al centro */
+    focusStop(i, stop) {
+      if (!route) return;
+      for (const m of route.marks) m.node.classList.toggle('on', m.nums.includes(i + 1));
+      if (stop) flyTo(stop.lon, stop.lat, Math.max(view.z, 6.5));
+    },
+    routeState: () => route ? {stops: route.marks.length, d: routeP.getAttribute('d'), labels: route.marks.map(m => m.node.textContent)} : null,
     flyToPlace(id, z) { const m = meta.get(id); if (!m) return; selected = id; flyTo(m.p.lon, m.p.lat, z ?? Math.max(view.z, m.p.tipo === 'regione' ? 7 : 9)); },
     home, resize() { ro.disconnect(); ro.observe(root); const r = root.getBoundingClientRect(); if (r.width) { W = r.width; H = r.height; } invalidate(); syncTiles(); },
     retryTiles: resetTiles,

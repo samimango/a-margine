@@ -1,6 +1,8 @@
 /* Novità dell'ultimo rilascio (la versione stessa si legge dal nome della cache in sw.js: una sola fonte).
    Va aggiornato a ogni pubblicazione insieme a VERSION in sw.js. */
 export const NOTES = [
+  'Atlante interattivo: i viaggi di Abramo, dell’Esodo e di Paolo, con le tappe numerate sulla mappa, gli anni («circa») e i passi da aprire. Funziona senza rete.',
+  'Corretto: aprendo un passo da Studio, Cerca o Quaderno il titolo in alto mostrava a volte il capitolo di prima.',
   'A memoria: nel lettore tocca un versetto, «Altro» e «Impara a memoria». In Studio › A memoria lo ripassi con alcune parole nascoste; l’app te lo ripropone a intervalli.',
   'Nomi dei colori: da «Altro» puoi cambiare il significato dei cinque colori.',
   'Corretto: aprendo l’app sulla Home la posizione di lettura non torna più a Giovanni 1,1.',

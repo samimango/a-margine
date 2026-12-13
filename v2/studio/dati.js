@@ -8,6 +8,7 @@ const FILES = {
   people: new URL('../data/people.json', import.meta.url),
   measures: new URL('../data/measures.json', import.meta.url),
   books: new URL('../data/books.json', import.meta.url),
+  viaggi: new URL('../data/viaggi.json', import.meta.url),
 };
 const cache = {};
 function load(name) {
@@ -18,6 +19,7 @@ export const places = () => load('places');
 export const people = () => load('people');
 export const measures = () => load('measures');
 export const books = () => load('books');
+export const viaggi = () => load('viaggi');
 
 /* Schede consultate (per la Home): [{kind, id, title, t}], le più recenti in testa */
 export const K_RECENT = 'margine.v2.studio.recenti';

@@ -274,3 +274,31 @@
 .mem-grade.good { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .mem-grade.good b { color: var(--accent-text); }
 .mem-grade:active { transform: scale(.97); }
+
+/* ---- Atlante: viaggi ---- */
+.st-viaggi { display: flex; gap: var(--s2); margin: 0 calc(var(--s4) * -1) var(--s3); padding: 2px var(--s4); overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.st-viaggi::-webkit-scrollbar { display: none; }
+.st-viaggio { flex: none; min-height: var(--hit); padding: 0 var(--s4); border-radius: 22px; white-space: nowrap; }
+.st-viaggio[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.f-mondo-route { fill: none; stroke: var(--accent-text); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.f-mondo-route.incerto { stroke-dasharray: 2 7; }
+.f-mondo-route-pts { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.f-mondo-stop { position: absolute; left: 0; top: 0; display: grid; place-items: center; min-width: 24px; height: 24px; margin: -12px 0 0 -12px; padding: 0 5px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font: 700 12px/1 var(--ui); font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--panel); will-change: transform; }
+.f-mondo-stop[hidden] { display: none; }
+.f-mondo-stop.on { min-width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 15px; font-size: 14px; box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--accent-text); z-index: 2; }
+.f-mondo-map.route-on .f-mondo-pt .f-mondo-dot { opacity: 0; }
+.st-viaggio-t { margin: var(--s4) 0 2px; font: 700 var(--fs-title)/1.2 var(--serif); color: var(--ink); }
+.st-viaggio-s { margin: 0; font-size: var(--fs-sec); font-weight: 600; color: var(--ink); }
+.st-viaggio-n { margin: 6px 0 0; font-size: var(--fs-note); line-height: 1.45; color: var(--dim); }
+.st-tappe { margin: 0 0 var(--s5); padding: 0; list-style: none; }
+.st-tappa { position: relative; display: flex; align-items: center; gap: var(--s2); padding-right: var(--s3); }
+.st-tappa + .st-tappa::before { content: ""; position: absolute; top: 0; right: 0; left: 56px; height: .5px; background: var(--line); }
+.st-tappa.on { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.st-tappa-main { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: var(--s3); min-height: var(--row-h); padding: 12px 0 12px var(--s4); text-align: left; }
+.st-tappa-n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; background: var(--chip); color: var(--ink); font: 700 13px/1 var(--ui); font-variant-numeric: tabular-nums; }
+.st-tappa.on .st-tappa-n { background: var(--accent); color: var(--accent-ink); }
+.st-tappa-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.st-tappa-t b { font: 600 var(--fs-body)/1.25 var(--ui); color: var(--ink); }
+.st-tappa-t span { font-size: var(--fs-sec); line-height: 1.4; color: var(--dim); }
+.st-tappa-ref { flex: none; font-size: var(--fs-note); white-space: nowrap; }
+.f-mondo-map.route-on .f-mondo-pt:not(.wat):not(.reg) .f-mondo-lbl { left: 17px; font-weight: 600; }

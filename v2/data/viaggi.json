@@ -1,0 +1,393 @@
+[
+ {
+  "id": "abramo",
+  "nome": "Il viaggio di Abramo",
+  "chi": "Abramo",
+  "anni": "circa 2000–1800 a.C.",
+  "nota_anni": "Data discussa: la Bibbia non dà un anno preciso.",
+  "tappe": [
+   {
+    "luogo": "ur-dei-caldei",
+    "rif": "Gen 11,31",
+    "testo": "Parte con il padre Tera verso Canaan."
+   },
+   {
+    "luogo": "caran",
+    "rif": "Gen 12,4",
+    "testo": "Qui muore Tera; Abramo riparte a 75 anni."
+   },
+   {
+    "luogo": "sichem",
+    "rif": "Gen 12,6",
+    "testo": "Dio promette questa terra alla sua discendenza."
+   },
+   {
+    "luogo": "betel",
+    "rif": "Gen 12,8",
+    "testo": "Costruisce un altare e invoca il nome del Signore."
+   },
+   {
+    "luogo": "negheb",
+    "rif": "Gen 12,9",
+    "testo": "Scende verso sud, a tappe."
+   },
+   {
+    "luogo": "egitto",
+    "rif": "Gen 12,10",
+    "testo": "Vi scende per una carestia."
+   },
+   {
+    "luogo": "betel",
+    "rif": "Gen 13,3",
+    "testo": "Torna dove aveva piantato la tenda; si separa da Lot."
+   },
+   {
+    "luogo": "ebron",
+    "rif": "Gen 13,18",
+    "testo": "Si stabilisce alle querce di Mamre."
+   },
+   {
+    "luogo": "gerar",
+    "rif": "Gen 20,1",
+    "testo": "Soggiorna tra Cades e Sur."
+   },
+   {
+    "luogo": "bersabea",
+    "rif": "Gen 21,33",
+    "testo": "Pianta un tamarisco e invoca il Signore."
+   },
+   {
+    "luogo": "moria",
+    "rif": "Gen 22,2",
+    "testo": "Dio lo mette alla prova con Isacco."
+   }
+  ],
+  "breve": "Abramo"
+ },
+ {
+  "id": "esodo",
+  "nome": "L'Esodo dall'Egitto",
+  "chi": "Mosè e Israele",
+  "anni": "circa 1446 a.C. oppure circa 1260 a.C.",
+  "nota_anni": "Data discussa: 1446 a.C. seguendo 1 Re 6,1; altri studiosi propongono il XIII secolo a.C. Anche il percorso nel deserto è incerto: quello mostrato è il tracciato tradizionale.",
+  "incerto": true,
+  "tappe": [
+   {
+    "luogo": "ramses",
+    "rif": "Es 12,37",
+    "testo": "I figli d'Israele partono verso Succot."
+   },
+   {
+    "luogo": "mar-rosso",
+    "rif": "Es 14,21",
+    "testo": "Il Signore apre il mare."
+   },
+   {
+    "luogo": "refidim",
+    "rif": "Es 17,1",
+    "testo": "Acqua dalla roccia; battaglia con Amalec."
+   },
+   {
+    "luogo": "sinai",
+    "rif": "Es 19,1",
+    "testo": "Nel terzo mese arrivano al deserto del Sinai; qui ricevono la legge."
+   },
+   {
+    "luogo": "cades-barnea",
+    "rif": "Nm 13,26",
+    "testo": "Gli esploratori tornano da Canaan; il popolo non entra."
+   },
+   {
+    "luogo": "monte-hor",
+    "rif": "Nm 20,22",
+    "testo": "Qui muore Aaronne."
+   },
+   {
+    "luogo": "moab",
+    "rif": "Nm 22,1",
+    "testo": "Si accampano nelle pianure di Moab, di fronte a Gerico."
+   },
+   {
+    "luogo": "monte-nebo-pisga",
+    "rif": "Dt 34,1",
+    "testo": "Mosè vede il paese e muore."
+   },
+   {
+    "luogo": "giordano",
+    "rif": "Gs 3,17",
+    "testo": "Il popolo attraversa il fiume all'asciutto."
+   },
+   {
+    "luogo": "ghilgal",
+    "rif": "Gs 4,19",
+    "testo": "Primo accampamento nel paese."
+   },
+   {
+    "luogo": "gerico",
+    "rif": "Gs 6,20",
+    "testo": "Le mura cadono."
+   }
+  ],
+  "breve": "Esodo"
+ },
+ {
+  "id": "paolo-1",
+  "nome": "Primo viaggio di Paolo",
+  "chi": "Paolo e Barnaba",
+  "anni": "circa 46–48 d.C.",
+  "nota_anni": "Anni approssimativi, ricavati dal libro degli Atti e dalle lettere.",
+  "tappe": [
+   {
+    "luogo": "antiochia-di-siria",
+    "rif": "At 13,2",
+    "testo": "Lo Spirito Santo fa mettere da parte Barnaba e Saulo."
+   },
+   {
+    "luogo": "salamina",
+    "rif": "At 13,5",
+    "testo": "Annunciano la parola nelle sinagoghe di Cipro."
+   },
+   {
+    "luogo": "pafo",
+    "rif": "At 13,6",
+    "testo": "Il proconsole Sergio Paolo crede."
+   },
+   {
+    "luogo": "antiochia-di-pisidia",
+    "rif": "At 13,14",
+    "testo": "Paolo predica nella sinagoga."
+   },
+   {
+    "luogo": "iconio",
+    "rif": "At 14,1",
+    "testo": "Una gran folla di Giudei e di Greci crede."
+   },
+   {
+    "luogo": "listra",
+    "rif": "At 14,8",
+    "testo": "Guarigione di uno zoppo; Paolo viene lapidato."
+   },
+   {
+    "luogo": "derba",
+    "rif": "At 14,20",
+    "testo": "Fanno molti discepoli."
+   },
+   {
+    "luogo": "listra",
+    "rif": "At 14,21",
+    "testo": "Tornano a fortificare i discepoli."
+   },
+   {
+    "luogo": "iconio",
+    "rif": "At 14,21",
+    "testo": "Sulla via del ritorno."
+   },
+   {
+    "luogo": "antiochia-di-pisidia",
+    "rif": "At 14,21",
+    "testo": "Fanno designare anziani in ogni chiesa (At 14,23)."
+   },
+   {
+    "luogo": "antiochia-di-siria",
+    "rif": "At 14,26",
+    "testo": "Raccontano ciò che Dio ha fatto."
+   }
+  ],
+  "breve": "Paolo · 1°"
+ },
+ {
+  "id": "paolo-2",
+  "nome": "Secondo viaggio di Paolo",
+  "chi": "Paolo, Sila e Timoteo",
+  "anni": "circa 49–52 d.C.",
+  "nota_anni": "Anni approssimativi, ricavati dal libro degli Atti e dalle lettere.",
+  "tappe": [
+   {
+    "luogo": "antiochia-di-siria",
+    "rif": "At 15,40",
+    "testo": "Paolo sceglie Sila e parte."
+   },
+   {
+    "luogo": "cilicia",
+    "rif": "At 15,41",
+    "testo": "Fortifica le chiese di Siria e Cilicia."
+   },
+   {
+    "luogo": "derba",
+    "rif": "At 16,1",
+    "testo": "Sulla strada verso Listra."
+   },
+   {
+    "luogo": "listra",
+    "rif": "At 16,1",
+    "testo": "Prende con sé Timoteo."
+   },
+   {
+    "luogo": "troas",
+    "rif": "At 16,8",
+    "testo": "Visione del Macedone."
+   },
+   {
+    "luogo": "neapoli",
+    "rif": "At 16,11",
+    "testo": "Primo approdo in Europa."
+   },
+   {
+    "luogo": "filippi",
+    "rif": "At 16,12",
+    "testo": "Lidia crede; Paolo e Sila in prigione."
+   },
+   {
+    "luogo": "tessalonica",
+    "rif": "At 17,1",
+    "testo": "Tre sabati nella sinagoga."
+   },
+   {
+    "luogo": "berea",
+    "rif": "At 17,10",
+    "testo": "Esaminano ogni giorno le Scritture."
+   },
+   {
+    "luogo": "atene",
+    "rif": "At 17,16",
+    "testo": "Discorso all'Areopago."
+   },
+   {
+    "luogo": "corinto",
+    "rif": "At 18,1",
+    "testo": "Vi rimane un anno e sei mesi."
+   },
+   {
+    "luogo": "efeso",
+    "rif": "At 18,19",
+    "testo": "Breve sosta; lascia Aquila e Priscilla."
+   },
+   {
+    "luogo": "cesarea",
+    "rif": "At 18,22",
+    "testo": "Sbarca e sale a salutare la chiesa."
+   },
+   {
+    "luogo": "antiochia-di-siria",
+    "rif": "At 18,22",
+    "testo": "Fine del viaggio."
+   }
+  ],
+  "breve": "Paolo · 2°"
+ },
+ {
+  "id": "paolo-3",
+  "nome": "Terzo viaggio di Paolo",
+  "chi": "Paolo",
+  "anni": "circa 53–57 d.C.",
+  "nota_anni": "Anni approssimativi, ricavati dal libro degli Atti e dalle lettere.",
+  "tappe": [
+   {
+    "luogo": "antiochia-di-siria",
+    "rif": "At 18,23",
+    "testo": "Riparte dopo un po' di tempo."
+   },
+   {
+    "luogo": "galazia",
+    "rif": "At 18,23",
+    "testo": "Fortifica tutti i discepoli in Galazia e Frigia."
+   },
+   {
+    "luogo": "efeso",
+    "rif": "At 19,1",
+    "testo": "Vi resta circa tre anni (At 20,31)."
+   },
+   {
+    "luogo": "macedonia",
+    "rif": "At 20,1",
+    "testo": "Dopo il tumulto di Efeso."
+   },
+   {
+    "luogo": "acaia",
+    "rif": "At 20,2",
+    "testo": "Tre mesi in Grecia."
+   },
+   {
+    "luogo": "filippi",
+    "rif": "At 20,6",
+    "testo": "Parte dopo i giorni degli Azzimi."
+   },
+   {
+    "luogo": "troas",
+    "rif": "At 20,6",
+    "testo": "Eutico cade dalla finestra ed è riportato in vita."
+   },
+   {
+    "luogo": "mileto",
+    "rif": "At 20,17",
+    "testo": "Saluta gli anziani di Efeso."
+   },
+   {
+    "luogo": "tiro",
+    "rif": "At 21,3",
+    "testo": "Sette giorni con i discepoli."
+   },
+   {
+    "luogo": "cesarea",
+    "rif": "At 21,8",
+    "testo": "In casa di Filippo l'evangelista."
+   },
+   {
+    "luogo": "gerusalemme",
+    "rif": "At 21,17",
+    "testo": "I fratelli lo accolgono; poco dopo viene arrestato."
+   }
+  ],
+  "breve": "Paolo · 3°"
+ },
+ {
+  "id": "paolo-roma",
+  "nome": "Paolo verso Roma",
+  "chi": "Paolo prigioniero",
+  "anni": "circa 59–60 d.C.",
+  "nota_anni": "Anni approssimativi, ricavati dal libro degli Atti.",
+  "tappe": [
+   {
+    "luogo": "cesarea",
+    "rif": "At 27,1",
+    "testo": "Consegnato al centurione Giulio, si imbarca per l'Italia."
+   },
+   {
+    "luogo": "sidone",
+    "rif": "At 27,3",
+    "testo": "Giulio gli permette di vedere gli amici."
+   },
+   {
+    "luogo": "buoni-porti",
+    "rif": "At 27,8",
+    "testo": "A Creta; Paolo consiglia di non ripartire."
+   },
+   {
+    "luogo": "malta",
+    "rif": "At 28,1",
+    "testo": "Dopo il naufragio tutti si salvano sull'isola."
+   },
+   {
+    "luogo": "siracusa",
+    "rif": "At 28,12",
+    "testo": "Tre giorni di sosta."
+   },
+   {
+    "luogo": "reggio",
+    "rif": "At 28,13",
+    "testo": "Costeggiando arrivano a Reggio."
+   },
+   {
+    "luogo": "pozzuoli",
+    "rif": "At 28,13",
+    "testo": "Sette giorni con i fratelli."
+   },
+   {
+    "luogo": "roma",
+    "rif": "At 28,16",
+    "testo": "Paolo abita per conto suo con un soldato di guardia."
+   }
+  ],
+  "breve": "Verso Roma"
+ }
+]

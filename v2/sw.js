@@ -9,11 +9,11 @@ const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'ui.js', 'parole.js', 'x
   'css/f-atlante.css', 'css/f-mondo.css', 'data/books.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'studio/interlineare.js', 'studio/interlineare.css'];
 /* Le tavole dell'atlante (img/atlante/*.webp) non stanno nel guscio: entrano nella cache alla prima apertura (vedi «fetch») */
 /* Dati caricati al bisogno (parole spiegate e riferimenti incrociati): salvati a riposo, dopo il primo uso */
-const LAZY = ['data/measures.json', 'data/places.json', 'data/people.json', ...Array.from({length: 66}, (_, i) => 'data/xref/' + i + '.json')];
+const LAZY = ['data/measures.json', 'data/places.json', 'data/people.json', 'data/viaggi.json', ...Array.from({length: 66}, (_, i) => 'data/xref/' + i + '.json')];
 const CACHE_PREFIX = 'bibbia-studio-';
 /* VERSION: data e ora del rilascio. Va aggiornata a ogni pubblicazione: cambia il nome della cache e i telefoni
    scaricano i file nuovi (l'hash di questo file non basta, perché app.js e gli altri moduli cambiano da soli). */
-const VERSION = '2026-12-13-2';
+const VERSION = '2026-12-13-3';
 const version = () => CACHE_PREFIX + VERSION;
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
