@@ -36,10 +36,12 @@ function build(ctx) {
     h('header', {class: 'hm-head'},
       h('div', {}, h('p', {class: 'hm-date', text: today}), h('h1', {class: 'hm-title', text: 'Home'})), gear),
     syncRow(ctx),
+    alerts(id => ctx.openNote(id)),            // avvisi di sincronizzazione (nota non salvata, conflitti): sempre in Home, non dentro le impostazioni
     section('Riprendi la lettura', resume(ctx)),
     section('Ultime meditazioni', meditations(ctx)),
     section('Libreria', library(ctx)),
-    section('Ultimi approfondimenti', recentStudy(ctx)));
+    section('Ultimi approfondimenti', recentStudy(ctx)),
+    liveStatus(h('p', {class: 'hm-sync hm-foot', 'aria-live': 'polite'})));   // stato preciso della sincronizzazione, in fondo
   return root;
 }
 

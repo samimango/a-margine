@@ -1,6 +1,8 @@
 /* Novità dell'ultimo rilascio (la versione stessa si legge dal nome della cache in sw.js: una sola fonte).
    Va aggiornato a ogni pubblicazione insieme a VERSION in sw.js. */
 export const NOTES = [
+  'Corretto: aprendo l’app sulla Home la posizione di lettura non torna più a Giovanni 1,1.',
+  'Home: gli avvisi di sincronizzazione restano in vista; Cerca e Studio ricordano la ricerca quando torni indietro.',
   'Nuovo aspetto: icone ridisegnate, liste e fogli in stile iOS, un solo colore d’accento, titoli grandi, tema scuro rivisto.',
   'Versetto: i cinque colori sono subito in vista con il loro significato; sotto, Nota, Copia e Altro. «Annulla» chiude la selezione.',
   'Scrivere: editor nuovo con il versetto citato in cima, barra di formattazione sopra la tastiera, «Copia testo» ed «Elimina» nel menu. Un testo svuotato non viene più cancellato senza chiedere.',

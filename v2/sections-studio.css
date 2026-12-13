@@ -243,3 +243,4 @@
 .st-enter-forward { animation: studioForward 230ms var(--spring) both; }
 .st-enter-back { animation: studioBack 200ms var(--spring) both; }
 @media (prefers-reduced-motion: reduce) { .st-enter-forward, .st-enter-back { animation: none; } }
+.hm-foot { margin: var(--s5) 4px 0; font-size: var(--fs-note); color: var(--dim); }

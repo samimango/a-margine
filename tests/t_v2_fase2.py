@@ -173,7 +173,10 @@ def test_f2_atlante_tavola_a_2x_con_suggerimento(env, dev):
     pg.click('#tabs [data-sec="studio"]'); pg.wait_for_selector('#pane .st-li')
     pg.click('#pane .st-li:has-text("Atlante tradizionale")'); pg.wait_for_selector('#pane .f-atl-row')
     pg.click('#pane .f-atl-row >> nth=0')
-    pg.wait_for_function('document.querySelector("#pane .f-atl-img") && document.querySelector("#pane .f-atl-img").naturalWidth > 0', timeout=8000); pg.wait_for_timeout(300)
+    for _ in range(80):                                   # niente wait_for_function: la pagina ha una CSP senza eval
+        if pg.evaluate('(document.querySelector("#pane .f-atl-img") || {}).naturalWidth > 0'): break
+        pg.wait_for_timeout(100)
+    pg.wait_for_timeout(300)
     eq(pg.evaluate('document.querySelector("#pane .f-atl-stage").dataset.zoom'), '2.00', 'si apre a 2x')
     check('Pizzica per ingrandire' in pg.inner_text('#pane .f-atl-stage'), 'suggerimento visibile')
     b = pg.locator('#pane .f-atl-stage').bounding_box()
