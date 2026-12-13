@@ -922,8 +922,7 @@ function setupReaderSwipe() {
       if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }   // scorrimento verticale: il lettore resta com'è
       if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.45) return;
       sw.on = true;
-      text.setPointerCapture(e.pointerId);
-      text.classList.add('swiping');
+      text.classList.add('swiping');           // niente setPointerCapture: col dito faceva arrivare un «lostpointercapture» che annullava il gesto
     }
     const ok = Boolean(step(S.b, S.c, dirOf(dx)));
     sw.dx = ok ? dx : dx * 0.25;                       // senza capitolo in quella direzione il testo fa resistenza
@@ -942,7 +941,6 @@ function setupReaderSwipe() {
   };
   text.addEventListener('pointerup', e => finish(e, false));
   text.addEventListener('pointercancel', e => finish(e, true));
-  text.addEventListener('lostpointercapture', e => finish(e, true));
 
   async function pageSwipe(d, dx) {
     const start = `${S.b}.${S.c}`, s = step(S.b, S.c, d);
@@ -1135,19 +1133,35 @@ function bind() {
   // gesto dell'utente (tocco, rotella, tasto): solo allora una lettura aggiorna l'ultima lettura
   ['pointerdown', 'wheel', 'keydown'].forEach(ev => window.addEventListener(ev, () => { userGesture = true; }, {passive: true, capture: true}));
 
-  // maniglia: tocco espande, trascinamento su espande, trascinamento giù chiude
-  const grab = $('act-grab');
-  let y0 = null;
-  grab.addEventListener('pointerdown', e => { if (!e.isPrimary || e.button > 0) return; y0 = e.clientY; grab.setPointerCapture(e.pointerId); });
-  grab.addEventListener('pointercancel', () => { y0 = null; });
-  grab.addEventListener('lostpointercapture', () => { y0 = null; });
-  grab.addEventListener('pointerup', e => {
-    if (y0 === null) return;
-    const dy = e.clientY - y0; y0 = null;
-    if (dy < -24) toggleExpand(true);
-    else if (dy > 24) { if (expanded) toggleExpand(false); else clearSel(); }
-    else toggleExpand();
+  // Barra del versetto: tutta la riga alta (maniglia e riferimento) si trascina e la barra segue il dito.
+  // Giù: chiude la parte espansa, oppure la selezione. Su: espande. Un tocco sulla maniglia espande o richiude.
+  const grab = $('act-grab'), bar = $('actions'), top = bar.querySelector('.act-top');
+  let drag = null;
+  top.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button > 0 || e.target.closest('#act-cancel')) return;
+    drag = {id: e.pointerId, y0: e.clientY, t0: e.timeStamp, dy: 0, on: false, fromGrab: Boolean(e.target.closest('#act-grab'))};
+    try { top.setPointerCapture(e.pointerId); } catch {}
   });
+  top.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.dy = e.clientY - drag.y0;
+    if (!drag.on && Math.abs(drag.dy) < 6) return;
+    drag.on = true;
+    bar.classList.add('dragging');
+    bar.style.transform = `translate3d(0, ${Math.max(drag.dy, expanded ? 0 : -18)}px, 0)`;   // verso l'alto solo un accenno: l'espansione la fa il rilascio
+  });
+  const dragEnd = (e, cancel) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    bar.classList.remove('dragging'); bar.style.transform = '';
+    if (cancel) return;
+    const fast = Math.abs(d.dy) / Math.max(16, e.timeStamp - d.t0) > 0.5;
+    if (!d.on) { if (d.fromGrab) toggleExpand(); return; }
+    if (d.dy > 40 || (d.dy > 14 && fast)) { if (expanded) toggleExpand(false); else clearSel(); }
+    else if (d.dy < -24 || (d.dy < -10 && fast)) toggleExpand(true);
+  };
+  top.addEventListener('pointerup', e => dragEnd(e, false));
+  top.addEventListener('pointercancel', e => dragEnd(e, true));
   grab.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleExpand(); } });
 
   window.addEventListener('scroll', onScroll, {passive: true});

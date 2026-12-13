@@ -636,3 +636,9 @@ html[data-theme="dark"] .bk-cover { box-shadow: 0 0 0 .5px rgba(255, 255, 255, .
 .cn-row:focus-within { box-shadow: inset 0 0 0 2px var(--accent-text); border-radius: 10px; }
 .cn-row .dd { background: var(--d); }
 .cn-list + .hint { margin: 0 4px var(--s4); }
+
+/* Chiudere fogli e barra del versetto: zona di presa più grande, il pannello segue il dito */
+.sheet-grab { height: 28px; padding-bottom: 8px; }
+.act-top { touch-action: none; cursor: grab; }
+.actions.dragging { transition: none !important; }
+.scrim { cursor: pointer; }

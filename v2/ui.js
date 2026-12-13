@@ -146,41 +146,64 @@ function dragSheet(root, panel, body, dir) {
   const scrim = root.querySelector('.scrim');
   const sign = dir === 'top' ? -1 : 1;
   let st = null;
-  panel.addEventListener('pointerdown', e => {
-    // Solo la maniglia controlla il foglio. Il contenuto mantiene lo scroll nativo.
-    if (!phoneNow() || !e.isPrimary || e.button > 0 || !root.classList.contains('open') || !e.target.closest('.sheet-grab')) return;
-    st = {id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, on: false, dist: 0, h: panel.offsetHeight || 1};
-  });
-  panel.addEventListener('pointermove', e => {
-    if (!st || e.pointerId !== st.id) return;
-    const d = sign * (e.clientY - st.y0);            // verso la chiusura, in px
+  const begin = (id, x, y, t) => { st = {id, x0: x, y0: y, t0: t, on: false, dist: 0, h: panel.offsetHeight || 1}; };
+  /* restituisce true quando il gesto è diventato un trascinamento del foglio */
+  const move = (x, y) => {
+    const d = sign * (y - st.y0);                    // verso la chiusura, in px
     if (!st.on) {
-      if (Math.abs(e.clientX - st.x0) > Math.max(10, Math.abs(d))) { st = null; return; }
-      if (d < 8) return;
+      if (Math.abs(x - st.x0) > Math.max(10, Math.abs(d))) { st = null; return false; }
+      if (d < 8) return false;
       st.on = true;
-      panel.setPointerCapture(e.pointerId);
       root.classList.add('dragging');
-
     }
     st.dist = Math.max(0, d);
     panel.style.transform = `translate3d(0, ${sign * st.dist}px, 0)`;
     scrim.style.opacity = String(Math.max(0, 1 - st.dist / st.h));
-  });
-  const end = (e, cancel) => {
-    if (!st || e.pointerId !== st.id) return;
+    return true;
+  };
+  const finish = (t, cancel) => {
     const s = st; st = null;
-    if (!s.on) return;
+    if (!s || !s.on) return;
     root.classList.remove('dragging');
-    const v = s.dist / Math.max(16, e.timeStamp - s.t0);     // px per ms
+    const v = s.dist / Math.max(16, t - s.t0);       // px per ms
     // inline a riposo nello stesso istante in cui il foglio cambia stato: la transizione parte dalla posizione del dito
     panel.style.transform = ''; scrim.style.opacity = '';
     if (!cancel && (s.dist > Math.min(120, s.h * 0.3) || (s.dist > 32 && v > 0.6))) { closeSheet(); return; }
     panel.classList.add('rebound');
     setTimeout(() => panel.classList.remove('rebound'), 420);
   };
-  panel.addEventListener('pointerup', e => end(e, false));
-  panel.addEventListener('pointercancel', e => end(e, true));
-  panel.addEventListener('lostpointercapture', e => end(e, true));
+  /* 1) Maniglia e titolo (non i pulsanti): il foglio segue il dito. Qui il browser non scorre nulla (touch-action: none). */
+  panel.addEventListener('pointerdown', e => {
+    if (!phoneNow() || !e.isPrimary || e.button > 0 || !root.classList.contains('open')) return;
+    if (!e.target.closest('.sheet-grab, .sheet-head') || e.target.closest('button, a, input')) return;
+    begin(e.pointerId, e.clientX, e.clientY, e.timeStamp); st.pointer = true;
+  });
+  panel.addEventListener('pointermove', e => {
+    if (!st || !st.pointer || e.pointerId !== st.id) return;
+    move(e.clientX, e.clientY);     // niente setPointerCapture: il tocco è già legato all'elemento toccato, e spostarlo faceva arrivare un «lostpointercapture» che annullava il gesto
+  });
+  const pend = (e, cancel) => { if (st && st.pointer && e.pointerId === st.id) finish(e.timeStamp, cancel); };
+  panel.addEventListener('pointerup', e => pend(e, false));
+  panel.addEventListener('pointercancel', e => pend(e, true));
+  /* 2) Dal contenuto: solo se è già in cima (in fondo per il foglio dall'alto) e si tira nel verso della chiusura.
+        Con gli eventi touch si può fermare lo scorrimento del browser in quel solo caso; altrimenti l'elenco scorre come sempre. */
+  const atEdge = () => dir === 'top' ? body.scrollTop + body.clientHeight >= body.scrollHeight - 1 : body.scrollTop <= 0;
+  const inner = t => { for (let n = t; n && n !== body; n = n.parentElement) { if (n.scrollHeight > n.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(n).overflowY) && n.scrollTop > 0) return true; } return false; };
+  body.addEventListener('touchstart', e => {
+    if (!phoneNow() || e.touches.length !== 1 || !root.classList.contains('open') || st) return;
+    if (!atEdge() || inner(e.target) || e.target.closest('input[type="range"], textarea, .seg, [data-nodrag]')) return;
+    const t = e.touches[0];
+    begin(t.identifier, t.clientX, t.clientY, e.timeStamp); st.touch = true;
+  }, {passive: true});
+  body.addEventListener('touchmove', e => {
+    if (!st || !st.touch) return;
+    const t = [...e.touches].find(x => x.identifier === st.id); if (!t) return;
+    if (!st.on && sign * (t.clientY - st.y0) < 0) { st = null; return; }      // si scorre il contenuto: non è una chiusura
+    if (move(t.clientX, t.clientY) && e.cancelable) e.preventDefault();
+  }, {passive: false});
+  const tend = (e, cancel) => { if (st && st.touch) finish(e.timeStamp, cancel); };
+  body.addEventListener('touchend', e => tend(e, false));
+  body.addEventListener('touchcancel', e => tend(e, true));
 }
 export function closeSheet(silent = false, replacing = false) {
   const root = sheetEl();
