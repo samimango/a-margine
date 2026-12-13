@@ -7,6 +7,7 @@ import {norm} from '../core/bible.js';
 import * as dati from '../studio/dati.js';
 import * as S from '../studio/schede.js';
 import * as A from '../studio/atlante.js';
+import * as M from '../studio/memoria.js';
 import {setIcon} from '../ui.js';
 
 let root = null, ctx = null, stack = [];
@@ -16,6 +17,11 @@ export function mount(el, c, params) {
   A.css('../sections-studio.css');
   root = h('div', {class: 'st-root'});
   el.replaceChildren(root);
+  if (params?.kind === 'memoria') {
+    stack = [listPage(), M.page(ctx)];
+    draw();
+    return {unmount() { rememberPage(); stack[stack.length - 1]?.dispose?.(); }};
+  }
   if (params?.kind === 'misura') {
     stack = [listPage(), misurePage({id: params.id, n: params.n})];
     draw();
@@ -61,6 +67,12 @@ function draw(direction = '') {
 
 /* segnaposto di caricamento (niente spinner) */
 const skel = () => h('div', {class: 'skel'}, h('span'), h('span'), h('span'));
+
+/* Riga «A memoria»: quanti versetti aspettano il ripasso di oggi */
+function memSub() {
+  const all = M.load().length, due = M.dueCount();
+  return !all ? 'Impara i versetti che scegli' : due ? (due === 1 ? 'Un versetto da ripassare oggi' : due + ' versetti da ripassare oggi') : 'Per oggi hai finito';
+}
 
 /* ---------- elementi di elenco ---------- */
 function li(title, sub, onTap, ic) {
@@ -187,6 +199,9 @@ function listPage() {
       group('Persone e luoghi', [
         li('Luoghi', 'Dove accadono le cose', open(luoghiPage()), 'pin'),
         li('Personaggi', 'Chi è chi', open(personaggiPage()), 'person'),
+      ]),
+      group('Imparare', [
+        li('A memoria', memSub(), open(M.page(ctx)), 'cards'),
       ]),
       group('Misure', [
         li('Misure e monete', 'Con convertitore', open(misurePage()), 'ruler'),

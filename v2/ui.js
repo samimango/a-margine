@@ -20,6 +20,7 @@ export const ICONS = {
   right: '<path d="M9.5 5.5l6.5 6.5-6.5 6.5"/>',
   back: '<path d="M14.5 5.5l-6.5 6.5 6.5 6.5"/>',
   x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  cards: '<rect x="4.5" y="3.5" width="12.5" height="14" rx="2.2"/><path d="M8 20.5h9.5a2.5 2.5 0 0 0 2.5-2.5V8"/><path d="M8 8.5h5.5M8 11.5h3.5"/>',
   plus: '<path d="M12 5.5v13M5.5 12h13"/>',
   check: '<path d="M5 12.8l4.4 4.4L19 7.6"/>',
   trash: '<path d="M4.5 7h15"/><path d="M9.5 7V5.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7"/><path d="M6.4 7l.8 11.3a2 2 0 0 0 2 1.7h5.6a2 2 0 0 0 2-1.7L17.6 7"/><path d="M10.2 11v5.2M13.8 11v5.2"/>',

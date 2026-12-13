@@ -11,6 +11,7 @@ import {segmented, closeSheet, setIcon} from '../ui.js';
 import * as dati from '../studio/dati.js';
 import {alerts, liveStatus, homeLine, openConflicts, openSyncStatus} from '../syncui.js';
 import * as offline from '../offline.js';
+import * as memoria from '../studio/memoria.js';
 
 const THEME_OPTIONS = [['light', 'Chiaro'], ['paper', 'Seppia'], ['dark', 'Scuro']];
 const loaded = new Set();
@@ -38,6 +39,7 @@ function build(ctx) {
     syncRow(ctx),
     alerts(id => ctx.openNote(id)),            // avvisi di sincronizzazione (nota non salvata, conflitti): sempre in Home, non dentro le impostazioni
     section('Riprendi la lettura', resume(ctx)),
+    ...(memoria.dueCount() ? [section('A memoria', memRow(ctx))] : []),
     section('Ultime meditazioni', meditations(ctx)),
     section('Libreria', library(ctx)),
     section('Ultimi approfondimenti', recentStudy(ctx)),
@@ -59,6 +61,13 @@ const quiet = text => h('p', {class: 'hm-quiet', text});
 
 /* ---------- Stato di sincronizzazione, sempre in alto. Toccarla apre il foglio giusto:
    collega (non collegato), conflitti (da risolvere), stato (sincronizzato, in attesa, errore) ---------- */
+/* Versetti da ripassare oggi: la riga compare solo quando ce ne sono */
+function memRow(ctx) {
+  const n = memoria.dueCount(), ic = h('span', {class: 'hm-all-ic mem', 'aria-hidden': 'true'});
+  setIcon(ic, 'cards', 18);
+  return h('button', {class: 'hm-all hm-mem', type: 'button', on: {click: () => ctx.openStudio('memoria')}},
+    ic, h('span', {text: n === 1 ? 'Un versetto da ripassare' : n + ' versetti da ripassare'}), h('span', {class: 'chev', 'aria-hidden': 'true'}));
+}
 function syncRow(ctx) {
   const el = h('button', {class: 'hm-syncrow', type: 'button', on: {click: () => {
     const kind = el.dataset.kind;

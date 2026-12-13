@@ -19,6 +19,7 @@ import * as titoli from './titoli.js';
 import * as offline from './offline.js';
 import {NOTES} from './version.js';
 import * as editor from './editor.js';
+import * as memoria from './studio/memoria.js';
 import {alerts, liveStatus} from './syncui.js';
 import {openPicker, openLibrary} from './picker.js';
 
@@ -527,7 +528,15 @@ function renderMore() {
   share.id = 'act-share';
   withIcon(share, 'share', 'Condividi');
   share.addEventListener('click', shareSel);
-  box.append(bm, share);
+  const mem = rowBtn();
+  mem.id = 'act-mem';
+  withIcon(mem, 'cards', 'Impara a memoria');
+  mem.addEventListener('click', learnSel);
+  const nm = rowBtn();
+  nm.id = 'act-names';
+  withIcon(nm, 'pen', 'Cambia i nomi dei colori');
+  nm.addEventListener('click', openColorNames);
+  box.append(bm, share, mem, nm);
   if (selArr().some(n => notes.record(idOf(bk, ch, n)).color != null)) {
     const rm = rowBtn();
     withIcon(rm, 'x', 'Rimuovi colore');
@@ -597,6 +606,39 @@ function shareSel() {
   if (!s) return;
   if (navigator.share) navigator.share({text: s}).catch(() => {});
   else copyToClip(s).then(ok => toast(ok ? 'Copiato' : 'Non riesco a copiare'));
+}
+/* I cinque colori hanno un significato che si può riscrivere (stesso dato della vecchia app e del Quaderno: notes.labels) */
+function openColorNames() {
+  openSheet({title: 'Nomi dei colori', build: ({body}) => {
+    const cur = notes.labels(), inputs = [];
+    const list = document.createElement('div'); list.className = 'cn-list';
+    for (let i = 0; i < 5; i++) {
+      const row = document.createElement('label'); row.className = 'cn-row';
+      const dot = document.createElement('span'); dot.className = 'dd k' + i; dot.setAttribute('aria-hidden', 'true');
+      const input = document.createElement('input');
+      input.type = 'text'; input.maxLength = 24; input.value = cur[i] || ''; input.placeholder = colorNames[i]; input.autocomplete = 'off';
+      input.setAttribute('aria-label', 'Significato del colore ' + colorNames[i]); input.setAttribute('data-form-type', 'other'); input.name = 'colore-nome-' + i;
+      inputs.push(input); row.append(dot, input); list.append(row);
+    }
+    const save = document.createElement('button'); save.type = 'button'; save.className = 'btn block'; save.id = 'cn-save'; save.textContent = 'Salva';
+    save.addEventListener('click', () => {
+      const vals = inputs.map((x, i) => x.value.trim() || cur[i]);
+      if (!notes.setLabels(vals)) { toast('Memoria del dispositivo piena: non salvato'); return; }
+      closeSheet(true); buildDots(); renderActions(); toast('Nomi salvati');
+    });
+    const hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = 'Il nome compare sotto ogni colore quando scegli un versetto, e nel Quaderno.';
+    body.append(list, hint, save);
+  }});
+}
+/* «Impara a memoria»: il passo selezionato entra nei ripassi (Studio › A memoria) */
+function learnSel() {
+  const b = selBook(); if (!b) return;
+  const ns = selArr(), from = ns[0], to = ns[ns.length - 1];
+  if (to - from + 1 !== ns.length) { toast('Scegli versetti uno di seguito all’altro'); return; }
+  const text = ns.map(n => verseTextOf(b[0], b[1], n)).filter(Boolean).join(' ');
+  const res = memoria.addCard({book: b[0], ch: b[1], from, to, ref: fmtRef({book: b[0], ch: b[1], v1: from, v2: to}), text});
+  toast(memoria.addMessage(res));
+  if (res === 'ok') clearSel();
 }
 function toggleBookmarks() {
   const b = selBook(); if (!b) return;
